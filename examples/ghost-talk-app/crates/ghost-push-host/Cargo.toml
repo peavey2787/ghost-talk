@@ -1,0 +1,17 @@
+[package]
+name = "ghost-push-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Self-hosted watcher that wakes a user's phones when Ghost Talk mail lands on Kaspa."
+
+[features]
+default = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+ghost-history = { path = "../ghost-history" }

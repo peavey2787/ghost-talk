@@ -40,3 +40,13 @@ ghost-media = { path = "../ghost-media" }
 ghost-rooms = { path = "../ghost-rooms" }
 ghost-kasia = { path = "../ghost-kasia", features = ["native"] }
 ghost-indexer = { path = "../ghost-indexer" }
+
+# The remembered-unlock device key lives in the OS keystore, never on disk.
+[target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
+keyring-core = "1"
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = "1"
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { version = "1", features = ["rt-tokio-crypto-rust"] }

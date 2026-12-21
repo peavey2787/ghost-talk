@@ -16,6 +16,7 @@ LEAF_CRATES = {
     "ghost-p2p",           # in-process p2p-net browser transport for the realtime contract
     "ghost-wasm",          # standalone browser application workspace
     "ghost-direct-chat",   # focused composition/demo binary
+    "ghost-push-host",     # self-hosted push wake service binary
 }
 
 

@@ -12,8 +12,9 @@ use std::{
 use tauri::{AppHandle, State};
 use zeroize::Zeroize;
 
+mod device_key;
+
 const UNLOCK_DIR: &str = "remembered-unlock";
-const DEVICE_KEY_FILE: &str = "device.key";
 const MAGIC: &[u8; 5] = b"GTAU1";
 const NONCE_BYTES: usize = 12;
 const MAX_PASSWORD_BYTES: usize = 4096;
@@ -66,7 +67,7 @@ fn store_password(app: &AppHandle, profile_id: &str, password: &str) -> Result<(
     let root = unlock_root(app)?;
     fs::create_dir_all(&root)
         .map_err(|error| format!("create remembered-unlock directory: {error}"))?;
-    let mut key = device_key(&root)?;
+    let mut key = device_key::load_or_create()?;
     let cipher = Aes256Gcm::new_from_slice(&key)
         .map_err(|_| "remembered-unlock key initialization failed".to_string())?;
     let mut nonce = [0u8; NONCE_BYTES];
@@ -96,7 +97,7 @@ fn load_password(app: &AppHandle, profile_id: &str) -> Result<Option<String>, St
         return Ok(None);
     };
     validate_credential_blob(&blob)?;
-    let plaintext = decrypt_credential(&root, profile_id, &blob)?;
+    let plaintext = decrypt_credential(profile_id, &blob)?;
     credential_password(plaintext).map(Some)
 }
 
@@ -116,8 +117,10 @@ fn validate_credential_blob(blob: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-fn decrypt_credential(root: &Path, profile_id: &str, blob: &[u8]) -> Result<Vec<u8>, String> {
-    let mut key = read_device_key(root)?;
+fn decrypt_credential(profile_id: &str, blob: &[u8]) -> Result<Vec<u8>, String> {
+    let Some(mut key) = device_key::load()? else {
+        return Err("remembered-unlock device key is missing".into());
+    };
     let cipher = Aes256Gcm::new_from_slice(&key)
         .map_err(|_| "remembered-unlock key initialization failed".to_string())?;
     let ciphertext_start = MAGIC.len() + NONCE_BYTES;
@@ -209,34 +212,6 @@ fn validate_profile_id(profile_id: &str) -> Result<(), String> {
         return Err("Ghost Talk profile id is invalid".into());
     }
     Ok(())
-}
-
-fn device_key(root: &Path) -> Result<[u8; 32], String> {
-    match read_device_key(root) {
-        Ok(key) => Ok(key),
-        Err(error) if error == "remembered-unlock device key is missing" => {
-            let mut key = [0u8; 32];
-            OsRng.fill_bytes(&mut key);
-            write_private_atomic(&root.join(DEVICE_KEY_FILE), &key)?;
-            Ok(key)
-        }
-        Err(error) => Err(error),
-    }
-}
-
-fn read_device_key(root: &Path) -> Result<[u8; 32], String> {
-    let path = root.join(DEVICE_KEY_FILE);
-    let bytes = match fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Err("remembered-unlock device key is missing".into())
-        }
-        Err(error) => return Err(format!("read remembered-unlock device key: {error}")),
-    };
-    let key: [u8; 32] = bytes
-        .try_into()
-        .map_err(|_| "remembered-unlock device key has invalid length".to_string())?;
-    Ok(key)
 }
 
 fn write_private_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
