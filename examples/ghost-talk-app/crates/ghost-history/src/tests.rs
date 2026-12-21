@@ -27,3 +27,18 @@ fn testnet_rest_endpoints_are_network_specific() {
     assert!(rest_base_for_network("testnet-11").contains("tn11"));
     assert_eq!(rest_base_for_network("mainnet"), "https://api.kaspa.org");
 }
+
+#[test]
+fn paging_stops_once_a_page_reaches_back_past_the_stop_time() {
+    let entry = |block_time| HistoryTx {
+        transaction_id: "aa".into(),
+        accepting_block_blue_score: None,
+        block_time,
+        payload: Vec::new(),
+        addresses: Vec::new(),
+    };
+    let page = [entry(Some(5_000)), entry(Some(900)), entry(None)];
+    assert!(reaches_before(&page, Some(1_000)));
+    assert!(!reaches_before(&page, Some(900)));
+    assert!(!reaches_before(&page, None));
+}

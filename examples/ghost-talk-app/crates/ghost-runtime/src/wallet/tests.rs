@@ -78,3 +78,25 @@ fn reconcile_preserves_concurrent_local_fields_and_monotonic_progress() {
     assert_eq!(merged.mailbox_seen_txids, vec!["a".repeat(64)]);
     assert_eq!(merged.used_addresses, vec!["receive-2".to_string()]);
 }
+
+#[test]
+fn mailbox_sync_point_never_moves_backwards() {
+    let mut state = None;
+    WalletStateService::set_mailbox_synced(&mut state, 5);
+    assert!(state.is_none());
+    WalletStateService::install(&mut state, wallet(projection(1, 1, 2)));
+    WalletStateService::set_mailbox_synced(&mut state, 2_000);
+    WalletStateService::set_mailbox_synced(&mut state, 1_000);
+    assert_eq!(state.as_ref().unwrap().mailbox_synced_ms, 2_000);
+}
+
+#[test]
+fn reconcile_keeps_the_newer_mailbox_sync_point() {
+    let mut local = wallet(projection(1, 1, 2));
+    local.mailbox_synced_ms = 9_000;
+    let mut stale = local.clone();
+    stale.mailbox_synced_ms = 1_000;
+    let mut state = Some(local);
+    WalletStateService::reconcile(&mut state, None, Some(stale));
+    assert_eq!(state.unwrap().mailbox_synced_ms, 9_000);
+}

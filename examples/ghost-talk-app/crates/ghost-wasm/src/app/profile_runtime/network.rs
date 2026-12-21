@@ -56,6 +56,7 @@ pub(crate) fn launch_wallet_monitor(state: AppState, live: AppRuntime, profile: 
 
 async fn browser_wallet_monitor_loop(state: AppState, live: AppRuntime, profile_id: String) {
     let mut failures = 0u32;
+    let mut connected = false;
     loop {
         if live.active_id.borrow().as_deref() != Some(profile_id.as_str()) {
             return;
@@ -65,10 +66,17 @@ async fn browser_wallet_monitor_loop(state: AppState, live: AppRuntime, profile_
         };
         match native::start_wallet_monitor(&profile).await {
             Ok(()) => {
+                if !connected {
+                    super::catch_up::catch_up_mail(profile_id.clone(), state.clone(), live.clone());
+                }
+                connected = true;
                 browser_monitor_connected(&state, &mut failures);
                 refresh_browser_wallet_snapshot(&state, &profile).await;
             }
-            Err(error) => browser_monitor_failed(&state, &mut failures, error),
+            Err(error) => {
+                connected = false;
+                browser_monitor_failed(&state, &mut failures, error);
+            }
         }
         let delay_ms = browser_monitor_delay_ms(failures);
         gloo_timers::future::TimeoutFuture::new(delay_ms).await;
@@ -130,6 +138,7 @@ pub(crate) fn handle_network_status(event: NetworkStatusEvent, state: AppState, 
         return;
     }
     let profile_id = event.profile_id.clone();
+    super::catch_up::catch_up_mail(profile_id.clone(), state.clone(), live.clone());
     let Some(profile) = live_profile_by_id(&live, &profile_id) else {
         return;
     };

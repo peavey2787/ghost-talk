@@ -5,7 +5,7 @@ pub(crate) use ghost_api::{WalletHistoryEntry, WalletSnapshot};
 pub(crate) use wallet_lifecycle::{
     broadcast_projection, derivation_presets, wallet_create, wallet_gather_history, wallet_import,
     wallet_lock, wallet_next_receive, wallet_projection, wallet_reveal_recovery, wallet_unlock,
-    WalletRuntimeState,
+    WalletNetworkOptions, WalletRuntimeState,
 };
 mod send;
 pub(crate) use send::{

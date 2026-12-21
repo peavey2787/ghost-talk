@@ -38,6 +38,8 @@ pub(crate) struct AppRuntime {
     pub(crate) mailbox_busy: Rc<RefCell<HashSet<String>>>,
     pub(crate) mailbox_dirty: Rc<RefCell<HashSet<String>>>,
     pub(crate) resume_busy: Rc<RefCell<HashSet<String>>>,
+    /// Profiles with a Kaspa archive catch-up in flight.
+    pub(crate) catch_up_busy: Rc<RefCell<HashSet<String>>>,
     /// Public rooms heard on Kaspa and the swarm.
     pub(crate) rooms: RoomDirectoryTracker,
 }
@@ -75,6 +77,7 @@ pub(crate) fn use_app_runtime() -> AppRuntime {
         mailbox_busy: use_mut_ref(HashSet::<String>::new),
         mailbox_dirty: use_mut_ref(HashSet::<String>::new),
         resume_busy: use_mut_ref(HashSet::<String>::new),
+        catch_up_busy: use_mut_ref(HashSet::<String>::new),
         rooms: use_room_directory_tracker(),
     }
 }

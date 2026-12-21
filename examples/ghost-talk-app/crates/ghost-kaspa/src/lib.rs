@@ -10,7 +10,9 @@ pub mod wallet;
 pub use contact_preview::preview_contact_request;
 pub use descriptor::{build_private_descriptor, build_signed_descriptor};
 pub use history::project_wallet_history_entry;
-pub use live::{fallback_live_event_id, is_live_ghost_carrier, live_mailbox_event};
+pub use live::{
+    archive_mailbox_event, fallback_live_event_id, is_live_ghost_carrier, live_mailbox_event,
+};
 pub use node_session::NodeSession;
 pub use room_announcement::{sign_room_announcement, verify_room_announcement};
 

@@ -2,7 +2,7 @@ use super::{live_voice, native, spawn_local, AppRuntime, AppState};
 use crate::{
     app::{
         apply_directory_event, apply_profile_patch, mark_chat_read, persist_profiles,
-        process_ready_mailbox, register_network_listener, upsert_profile,
+        process_ready_mailbox, register_network_listener, register_resume_catch_up, upsert_profile,
     },
     model::{CallRuntimeEvent, DirectoryLiveEvent, Profile, RealtimeControl, WalletLiveEvent},
 };
@@ -14,6 +14,7 @@ pub(crate) fn use_native_event_listeners(state: AppState, runtime: AppRuntime) {
         register_wallet_listener(state.clone(), runtime.clone());
         register_directory_listener(state.clone(), runtime.clone());
         register_network_listener(state.clone(), runtime.clone());
+        register_resume_catch_up(state.clone(), runtime.clone());
         || ()
     });
 }

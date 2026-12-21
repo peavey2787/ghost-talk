@@ -14,8 +14,10 @@ use super::{
 use crate::model::Profile;
 use crate::model::ProfilePatch;
 use yew::prelude::*;
+mod catch_up;
 mod chat;
 mod network;
+pub(crate) use catch_up::register_resume_catch_up;
 pub(crate) use chat::start_chat_callback;
 pub(crate) use network::{apply_directory_event, launch_wallet_monitor, register_network_listener};
 

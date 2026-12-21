@@ -7,6 +7,7 @@ mod handshake;
 mod monitor;
 mod submission;
 pub(crate) use accept_send::mailbox_send_contact_accept;
+pub(crate) use archive::mailbox_archive_since;
 use contact::{accept_send, contact_request_helpers, request_send, session_end, signal_send};
 use control::recovery_control;
 pub(crate) use delivery_ack::mailbox_send_delivery_ack;
@@ -15,7 +16,7 @@ pub(crate) use gateway::{
 };
 use handshake::handshake_send;
 pub(crate) use handshake_send::mailbox_send_message;
-use monitor::{delivery_ack, gateway};
+use monitor::{archive, delivery_ack, gateway};
 pub(crate) use realtime::mailbox_send_realtime_carrier;
 pub(crate) use recovery_control::{
     mailbox_retry_handshake_finish, mailbox_send_control, mailbox_send_recovery_offer,

@@ -63,6 +63,27 @@ pub async fn start_wallet_monitor(profile: &Profile) -> Result<(), String> {
     .await
 }
 
+/// Kaspa mail at any wallet address since `since_ms`, from the archival REST
+/// service: catch-up for mail that arrived while the app was closed.
+pub async fn mailbox_archive_since(
+    profile: &Profile,
+    since_ms: u64,
+) -> Result<Vec<ghost_api::MailboxEvent>, String> {
+    let wallet = profile
+        .wallet
+        .as_ref()
+        .ok_or_else(|| "No wallet configured".to_string())?;
+    invoke(
+        "mailbox_archive_since",
+        json!({
+            "public": wallet.public,
+            "options": { "restEndpoint": wallet.rest_endpoint },
+            "sinceMs": since_ms,
+        }),
+    )
+    .await
+}
+
 pub async fn browser_wallet_snapshot(profile: &Profile) -> Result<WalletSnapshot, String> {
     let wallet = profile
         .wallet

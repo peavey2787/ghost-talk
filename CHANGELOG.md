@@ -1,5 +1,10 @@
 # Changelog
 
+## r242
+
+- Mail that arrived while Ghost Talk was closed is now delivered when it opens. Kaspa nodes prune old block data, so the live stream cannot replay it; instead, each time Kaspa connects (and whenever the app returns to the foreground), the app fetches the wallet's accepted transactions since its last sync from the archival REST API (default `https://api.kaspa.org`, configurable per profile), feeds Ghost Talk carriers through the normal live-delivery path (deduplicated by transaction id), and only then advances a persisted per-wallet sync point (`mailbox_synced_ms`, never moved backwards and kept on wallet reconciliation). A failed fetch leaves the sync point unchanged so no mail is skipped. Browser and native shells share the same projection (`ghost_kaspa::archive_mailbox_event`); `ghost_history` gains `wallet_history_since_ms` with early page stop. Privacy: the archive operator sees which addresses are queried, as with history restore.
+- Added `push-relay/`, a self-contained, zero-dependency Node service (Vercel functions or `node server.js`) that lets the App Store iPhone build be woken through Apple Push Notifications. Phones register a sealed (AES-256-GCM) wake token; wakes send a content-free "new message" alert; nothing is stored, and the relay never sees message content or addresses. Its offline `node --test` suite runs in both run-all scripts. Vercel's free Hobby plan is non-commercial only.
+
 ## r241
 
 - Failed outgoing messages show a **Retry** button. Retry resends the same text under the same message id, so a message is never duplicated and the bubble updates in place; a send the app refuses (wallet locked, another send in progress) keeps the composer draft instead of discarding it. Failed p2p-net-only texts now stay visible with their error instead of disappearing.

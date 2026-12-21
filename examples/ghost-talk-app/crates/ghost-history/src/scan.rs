@@ -6,7 +6,8 @@ impl RestHistory {
     /// Explicit user-requested archival discovery across the wallet's derived
     /// address set. This does not participate in live balance/UTXO state.
     pub async fn wallet_history(&self, addresses: &[String]) -> Result<WalletHistoryScan, String> {
-        self.wallet_history_scan(addresses, None).await
+        self.wallet_history_scan(addresses, TimeWindow::default())
+            .await
     }
 
     /// REST is reserved for genuinely historical transactions. Entries whose
@@ -17,13 +18,32 @@ impl RestHistory {
         addresses: &[String],
         cutoff_ms: u64,
     ) -> Result<WalletHistoryScan, String> {
-        self.wallet_history_scan(addresses, Some(cutoff_ms)).await
+        let window = TimeWindow {
+            before_ms: Some(cutoff_ms),
+            ..TimeWindow::default()
+        };
+        self.wallet_history_scan(addresses, window).await
+    }
+
+    /// Transactions at or after `since_ms` (or with no block time yet), for
+    /// catching up on mail that arrived while the app was closed. Paging
+    /// stops once an address's history reaches back past `since_ms`.
+    pub async fn wallet_history_since_ms(
+        &self,
+        addresses: &[String],
+        since_ms: u64,
+    ) -> Result<WalletHistoryScan, String> {
+        let window = TimeWindow {
+            after_ms: Some(since_ms),
+            ..TimeWindow::default()
+        };
+        self.wallet_history_scan(addresses, window).await
     }
 
     async fn wallet_history_scan(
         &self,
         addresses: &[String],
-        cutoff_ms: Option<u64>,
+        window: TimeWindow,
     ) -> Result<WalletHistoryScan, String> {
         const CONCURRENCY: usize = 4;
 
@@ -35,17 +55,37 @@ impl RestHistory {
             let Some(address) = queue.next() else {
                 break;
             };
-            spawn_history_job(&mut jobs, self.clone(), address);
+            spawn_history_job(&mut jobs, self.clone(), address, window.after_ms);
         }
 
         while let Some(joined) = jobs.join_next().await {
-            accumulator.absorb(joined, cutoff_ms);
+            accumulator.absorb(joined, window);
             if let Some(address) = queue.next() {
-                spawn_history_job(&mut jobs, self.clone(), address);
+                spawn_history_job(&mut jobs, self.clone(), address, window.after_ms);
             }
         }
 
         accumulator.finish()
+    }
+}
+
+/// Block-time bounds, inclusive; `None` leaves that side open.
+#[derive(Clone, Copy, Default)]
+struct TimeWindow {
+    after_ms: Option<u64>,
+    before_ms: Option<u64>,
+}
+
+impl TimeWindow {
+    /// An entry without a block time is excluded by `before_ms` (it may be
+    /// current) but kept by `after_ms` (it may be new).
+    fn contains(self, transaction: &HistoryTx) -> bool {
+        let time = transaction.block_time;
+        self.before_ms
+            .is_none_or(|before| time.is_some_and(|time| time <= before))
+            && self
+                .after_ms
+                .is_none_or(|after| time.is_none_or(|time| time >= after))
     }
 }
 
@@ -60,10 +100,10 @@ impl HistoryAccumulator {
     fn absorb(
         &mut self,
         joined: Result<(String, Result<Vec<HistoryTx>, String>), tokio::task::JoinError>,
-        cutoff_ms: Option<u64>,
+        window: TimeWindow,
     ) {
         match joined {
-            Ok((_address, Ok(transactions))) => self.absorb_success(transactions, cutoff_ms),
+            Ok((_address, Ok(transactions))) => self.absorb_success(transactions, window),
             Ok((address, Err(error))) => self.failed_addresses.push(format!("{address}: {error}")),
             Err(error) => self
                 .failed_addresses
@@ -71,10 +111,10 @@ impl HistoryAccumulator {
         }
     }
 
-    fn absorb_success(&mut self, transactions: Vec<HistoryTx>, cutoff_ms: Option<u64>) {
+    fn absorb_success(&mut self, transactions: Vec<HistoryTx>, window: TimeWindow) {
         self.successful_addresses += 1;
         for transaction in transactions {
-            if transaction_is_before_cutoff(&transaction, cutoff_ms) {
+            if window.contains(&transaction) {
                 merge_history_transaction(&mut self.unique, transaction);
             }
         }
@@ -112,18 +152,15 @@ fn spawn_history_job(
     jobs: &mut tokio::task::JoinSet<(String, Result<Vec<HistoryTx>, String>)>,
     history: RestHistory,
     address: String,
+    stop_before_ms: Option<u64>,
 ) {
     jobs.spawn(async move {
         let result = match KaspaAddress::parse(&address) {
-            Ok(parsed) => history.address_transactions(&parsed).await,
+            Ok(parsed) => history.address_transactions(&parsed, stop_before_ms).await,
             Err(error) => Err(error),
         };
         (address, result)
     });
-}
-
-fn transaction_is_before_cutoff(transaction: &HistoryTx, cutoff_ms: Option<u64>) -> bool {
-    cutoff_ms.is_none_or(|cutoff| transaction.block_time.is_some_and(|time| time <= cutoff))
 }
 
 fn merge_history_transaction(unique: &mut BTreeMap<String, HistoryTx>, mut transaction: HistoryTx) {
@@ -136,4 +173,42 @@ fn merge_history_transaction(unique: &mut BTreeMap<String, HistoryTx>, mut trans
         return;
     }
     unique.insert(transaction.transaction_id.clone(), transaction);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tx(block_time: Option<u64>) -> HistoryTx {
+        HistoryTx {
+            transaction_id: "aa".into(),
+            accepting_block_blue_score: None,
+            block_time,
+            payload: Vec::new(),
+            addresses: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn since_window_keeps_new_and_unconfirmed_entries() {
+        let window = TimeWindow {
+            after_ms: Some(1_000),
+            ..TimeWindow::default()
+        };
+        assert!(window.contains(&tx(Some(1_000))));
+        assert!(window.contains(&tx(Some(2_000))));
+        assert!(window.contains(&tx(None)));
+        assert!(!window.contains(&tx(Some(999))));
+    }
+
+    #[test]
+    fn before_window_excludes_entries_without_block_time() {
+        let window = TimeWindow {
+            before_ms: Some(1_000),
+            ..TimeWindow::default()
+        };
+        assert!(window.contains(&tx(Some(1_000))));
+        assert!(!window.contains(&tx(Some(1_001))));
+        assert!(!window.contains(&tx(None)));
+    }
 }

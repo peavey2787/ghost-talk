@@ -106,6 +106,8 @@ def run() -> int:
         gate("cargo clippy --manifest-path crates/ghost-wasm/Cargo.toml --target wasm32-unknown-unknown --all-targets --all-features -- -D warnings", "cargo", "clippy", "--manifest-path", "crates/ghost-wasm/Cargo.toml", "--target", WASM_TARGET, "--all-targets", "--all-features", "--", "-D", "warnings"),
         gate("cargo clippy --manifest-path e2e/harness/Cargo.toml --all-targets -- -D warnings", "cargo", "clippy", "--manifest-path", "e2e/harness/Cargo.toml", "--all-targets", "--", "-D", "warnings"),
         gate("cargo test --manifest-path e2e/harness/Cargo.toml --all-targets --no-fail-fast", "cargo", "test", "--manifest-path", "e2e/harness/Cargo.toml", "--all-targets", "--no-fail-fast"),
+        # The iOS push relay is a self-contained Node service with its own tests.
+        gate("node --test (push-relay)", "node", "--test", cwd=APP_ROOT / "push-relay"),
     )
     rc = run_many(tests, env)
     if rc:

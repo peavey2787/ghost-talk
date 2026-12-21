@@ -1,3 +1,4 @@
+pub(super) mod archive;
 pub(super) mod connection;
 pub(super) mod delivery_ack;
 pub(super) mod gateway;

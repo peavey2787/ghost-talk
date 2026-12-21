@@ -4,6 +4,8 @@ use ghost_core::KaspaAddress;
 use serde::{Deserialize, Serialize};
 
 mod fetch;
+#[cfg(test)]
+mod paging_tests;
 mod scan;
 use fetch::{history_entries, history_next_cursor, HistoryPage};
 
@@ -53,10 +55,18 @@ impl RestHistory {
 
     // REST is transaction-history-only. Current balance, UTXOs, DAA,
     // active-address state, block walking, and live carrier delivery belong to
-    // Kaspa wRPC subscriptions. The raw address-page helper below is used only
-    // by explicit/import-time history collection and bounded backup restore.
+    // Kaspa wRPC subscriptions. The raw address-page helper below serves
+    // explicit/import-time history collection, bounded backup restore, and
+    // catch-up of mail that arrived while the app was closed (public nodes
+    // prune old blocks; the REST service is archival).
 
-    async fn address_transactions(&self, address: &KaspaAddress) -> Result<Vec<HistoryTx>, String> {
+    /// Pages newest-first; with `stop_before_ms`, stops after the first page
+    /// that reaches back past that time.
+    async fn address_transactions(
+        &self,
+        address: &KaspaAddress,
+        stop_before_ms: Option<u64>,
+    ) -> Result<Vec<HistoryTx>, String> {
         let mut out = Vec::new();
         let mut before = None::<u64>;
         for _ in 0..self.max_pages {
@@ -64,7 +74,12 @@ impl RestHistory {
             if page.entries.is_empty() {
                 break;
             }
-            out.extend(history_entries(address, &page.entries));
+            let entries = history_entries(address, &page.entries);
+            let reached_stop = reaches_before(&entries, stop_before_ms);
+            out.extend(entries);
+            if reached_stop {
+                break;
+            }
             let Some(next_before) = page.next_before else {
                 break;
             };
@@ -109,6 +124,14 @@ impl RestHistory {
             next_before,
         })
     }
+}
+
+fn reaches_before(entries: &[HistoryTx], stop_before_ms: Option<u64>) -> bool {
+    stop_before_ms.is_some_and(|stop| {
+        entries
+            .iter()
+            .any(|entry| entry.block_time.is_some_and(|time| time < stop))
+    })
 }
 
 pub use ghost_core::kaspa_rest_base as rest_base_for_network;

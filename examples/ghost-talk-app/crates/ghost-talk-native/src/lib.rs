@@ -37,11 +37,11 @@ use kaskold_compat::{
 };
 use kaspa_gateway::KaspaGatewayState;
 use mailbox_commands::{
-    mailbox_retry_handshake_finish, mailbox_send_call_signal, mailbox_send_contact_accept,
-    mailbox_send_contact_request, mailbox_send_control, mailbox_send_delivery_ack,
-    mailbox_send_message, mailbox_send_realtime_carrier, mailbox_send_recovery_offer,
-    mailbox_send_session_end, mailbox_set_spend_mode, wallet_monitor_start, wallet_monitor_stop,
-    wallet_monitor_update_public, MonitorState,
+    mailbox_archive_since, mailbox_retry_handshake_finish, mailbox_send_call_signal,
+    mailbox_send_contact_accept, mailbox_send_contact_request, mailbox_send_control,
+    mailbox_send_delivery_ack, mailbox_send_message, mailbox_send_realtime_carrier,
+    mailbox_send_recovery_offer, mailbox_send_session_end, mailbox_set_spend_mode,
+    wallet_monitor_start, wallet_monitor_stop, wallet_monitor_update_public, MonitorState,
 };
 use media_commands::{media_fetch_verified, media_import_local};
 use peer_commands::{
@@ -140,6 +140,7 @@ macro_rules! native_handler {
             kaskold_backup,
             kaskold_review_pskt,
             kaskold_sign_pskt,
+            mailbox_archive_since,
             mailbox_send_message,
             mailbox_send_realtime_carrier,
             mailbox_send_contact_request,

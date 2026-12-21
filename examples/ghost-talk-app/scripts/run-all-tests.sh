@@ -67,6 +67,10 @@ run cargo test --manifest-path crates/ghost-wasm/Cargo.toml --doc --all-features
 run cargo clippy --manifest-path e2e/harness/Cargo.toml --all-targets -- -D warnings
 run cargo test --manifest-path e2e/harness/Cargo.toml --all-targets --no-fail-fast
 
+# The iOS push relay is a self-contained Node service with its own tests.
+command -v node >/dev/null 2>&1 || { echo "ERROR: Node.js 20+ is required for the push relay tests." >&2; exit 1; }
+(cd push-relay && run node --test)
+
 WASM_BROWSER="${GHOST_TALK_WASM_BROWSER:-firefox}"
 case "$WASM_BROWSER" in firefox|chrome) ;; *) echo "ERROR: GHOST_TALK_WASM_BROWSER must be firefox or chrome." >&2; exit 1 ;; esac
 run wasm-pack test --headless "--$WASM_BROWSER" crates/ghost-wasm

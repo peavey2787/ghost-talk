@@ -177,7 +177,9 @@ def check_kaskold_compatibility_and_ui_contracts() -> None:
     reactions = text(APP_CRATES / "ghost-wasm" / "src" / "components" / "chat" / "reaction_ui.rs")
     details = text(APP_CRATES / "ghost-wasm" / "src" / "components" / "chat" / "view" / "details.rs")
     styles = text(APP_CRATES / "ghost-wasm" / "style.css")
-    wallet = text(APP_CRATES / "ghost-runtime" / "src" / "wallet.rs")
+    # Reconciliation lives in the wallet module and its merge helpers.
+    wallet_module = APP_CRATES / "ghost-runtime" / "src"
+    wallet = text(wallet_module / "wallet.rs") + text(wallet_module / "wallet" / "merge.rs")
     if (root / "external").exists():
         fail("Ghost Talk must not vendor dependencies; import KasKold (and everything else) by git revision")
     required_shared = (

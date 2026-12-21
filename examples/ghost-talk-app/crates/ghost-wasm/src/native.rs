@@ -29,8 +29,8 @@ mod media;
 mod swarm;
 pub(crate) use events::{
     browser_wallet_snapshot, clear_debug_log, debug_log_snapshot, hydra_debug_state, listen,
-    load_remembered_unlock, record_debug, set_debug_logging, set_remembered_unlock,
-    start_wallet_monitor, update_wallet_monitor_public,
+    load_remembered_unlock, mailbox_archive_since, record_debug, set_debug_logging,
+    set_remembered_unlock, start_wallet_monitor, update_wallet_monitor_public,
 };
 
 pub(crate) use kasia::{
