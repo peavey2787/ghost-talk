@@ -1,4 +1,4 @@
-# Ghost Talk push relay (iOS)
+# Ghost Talk external website: push relay (iOS)
 
 Apple only delivers notifications to an App Store app when they are signed with
 the publisher's APNs key. Only the publisher can run that, so this folder is
@@ -39,7 +39,7 @@ settings, never in this folder.
 **Vercel**
 
 ```
-cd push-relay
+cd external-website
 npx vercel deploy --prod
 ```
 

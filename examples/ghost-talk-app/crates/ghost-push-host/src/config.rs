@@ -9,7 +9,7 @@ const MIN_INTERVAL_SECS: u64 = 10;
 pub enum WakeTarget {
     /// An Android UnifiedPush endpoint (from the user's distributor app).
     UnifiedPush { endpoint: String },
-    /// An iPhone behind the Ghost Talk push relay (`push-relay/`).
+    /// An iPhone behind the Ghost Talk push relay (`external-website/`).
     ApnsRelay { relay: String, wake_token: String },
 }
 

@@ -74,6 +74,15 @@ if not exist "%GHOST_TALK_ROOT_LCOV_ALL_FEATURES%" (echo ERROR: required LCOV re
 for %%I in ("%GHOST_TALK_ROOT_LCOV_DEFAULT%" "%GHOST_TALK_ROOT_LCOV_ALL_FEATURES%") do if %%~zI EQU 0 (echo ERROR: required LCOV report is empty: %%~fI & goto :done)
 
 echo.
+rem The external website (iOS push relay) is a self-contained Node service.
+echo Ghost Talk - external website tests
+pushd external-website
+node --test
+set "SITE_EXIT=%ERRORLEVEL%"
+popd
+if not "%SITE_EXIT%"=="0" (set "EXIT_CODE=%SITE_EXIT%" & goto :report)
+
+echo.
 echo Ghost Talk - reference application COMPLETE quality gates
 set "GHOST_TALK_NO_PAUSE=1"
 call examples\ghost-talk-app\scripts\run-all-tests.cmd

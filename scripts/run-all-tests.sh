@@ -85,6 +85,10 @@ export GHOST_TALK_ROOT_LCOV_DEFAULT="$ROOT_DEFAULT_LCOV"
 export GHOST_TALK_ROOT_LCOV_ALL_FEATURES="$ROOT_ALL_FEATURES_LCOV"
 
 printf '\n==> Reference application COMPLETE quality gates\n'
+# The external website (iOS push relay) is a self-contained Node service.
+command -v node >/dev/null 2>&1 || { echo "ERROR: Node.js 20+ is required for the external website tests." >&2; exit 1; }
+(cd external-website && run node --test)
+
 GHOST_TALK_NO_PAUSE=1 GHOST_TALK_IN_TERMINAL=1 bash examples/ghost-talk-app/scripts/run-all-tests.sh
 
 printf '\nALL QUALITY GATES PASSED. Every configured test surface, every LCOV surface, and the combined CRAP gate completed.\n'

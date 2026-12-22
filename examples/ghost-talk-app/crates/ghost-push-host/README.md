@@ -26,7 +26,7 @@ cargo run --release -p ghost-push-host -- push-host.json
   example ntfy) gave Ghost Talk. The host sends it a constant
   `ghost-talk:wake` body.
 - **`apns_relay`**: an iPhone registered with the push relay
-  (`../../push-relay`).
+  (`external-website/` at the repository root).
 - Targets must use HTTPS, and polls run at least 10 seconds apart.
 - Your own profile backups (`GTBK`) never cause a wake.
 - Privacy: the archive operator sees which addresses the host queries, and
