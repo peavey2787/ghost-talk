@@ -4,7 +4,6 @@
 import { defineConfig } from '@playwright/test';
 
 const port = Number(process.env.GHOST_E2E_PORT || 8765);
-const python = process.env.GHOST_E2E_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
 export default defineConfig({
   testDir: './tests',
@@ -29,7 +28,7 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: `${python} -m http.server ${port} --bind 127.0.0.1 --directory ../../../../target/build/frontend`,
+    command: `node static-server.mjs ../../../../target/build/frontend ${port}`,
     url: `http://127.0.0.1:${port}/index.html`,
     reuseExistingServer: false,
     timeout: 60 * 1000,

@@ -5,13 +5,15 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
-# Browser adapter for the shared `ghost_realtime::GhostP2pTransport` contract,
-# driving p2p-net's browser node in process.
+# Adapter for the shared `ghost_realtime::GhostP2pTransport` contract, driving
+# the app shell's native p2p-net node or p2p-net's in-page browser node.
 [dependencies]
 ghost-realtime.workspace = true
 serde.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
 gloo-timers = { version = "0.3", features = ["futures"] }
 js-sys.workspace = true
 p2p-net.workspace = true

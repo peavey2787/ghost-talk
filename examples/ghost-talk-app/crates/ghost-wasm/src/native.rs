@@ -26,6 +26,7 @@ pub(crate) use restore::{
 mod events;
 mod kasia;
 mod media;
+mod p2p_host;
 mod swarm;
 pub(crate) use events::{
     browser_wallet_snapshot, clear_debug_log, debug_log_snapshot, hydra_debug_state, listen,
@@ -38,4 +39,5 @@ pub(crate) use kasia::{
 };
 
 pub(crate) use media::import_local_media;
+pub(crate) use p2p_host::install_p2p_host;
 pub(crate) use swarm::{room_announcement, set_spend_mode, AnnouncementCommand};

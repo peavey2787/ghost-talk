@@ -21,6 +21,7 @@ default = ["p2p-net"]
 p2p-net = ["dep:p2p-net"]
 
 [dependencies]
+base64 = "0.22"
 blake3 = "1"
 hex = "0.4"
 serde = { version = "1", features = ["derive"] }
@@ -29,3 +30,7 @@ p2p-net = { git = "https://github.com/peavey2787/p2p-net", optional = true }
 
 [dev-dependencies]
 serde_json = "1"
+
+# The native delivery test runs two real p2p-net nodes; it has no wasm32 form.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }

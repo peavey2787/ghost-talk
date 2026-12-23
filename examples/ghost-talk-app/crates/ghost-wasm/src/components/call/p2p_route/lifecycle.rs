@@ -9,7 +9,10 @@ use super::{
     events::{current, spawn_event_loop},
     shared_topics, trace,
 };
-use crate::{components::call::CallRuntime, model::Profile};
+use crate::{
+    components::call::CallRuntime,
+    model::{Profile, Settings},
+};
 
 /// Everything that decides whether (and how) the profile's node runs.
 #[derive(Clone, PartialEq)]
@@ -29,10 +32,7 @@ impl RouteKey {
                 .as_ref()
                 .map(|wallet| wallet.public.network.clone()),
             automatic: profile.settings.runs_swarm(),
-            infrastructure: P2pInfrastructure {
-                bootstrap_peers: profile.settings.p2p_bootstrap_peers.clone(),
-                relay_peers: profile.settings.p2p_relay_peers.clone(),
-            },
+            infrastructure: infrastructure(&profile.settings),
         }
     }
 
@@ -43,6 +43,18 @@ impl RouteKey {
             profile_id: self.profile_id.clone(),
             infrastructure: self.infrastructure.clone(),
         })
+    }
+}
+
+/// The node's peers and network policy, from the profile's settings.
+fn infrastructure(settings: &Settings) -> P2pInfrastructure {
+    P2pInfrastructure {
+        bootstrap_peers: settings.p2p_bootstrap_peers.clone(),
+        relay_peers: settings.p2p_relay_peers.clone(),
+        relay_service: settings.p2p_relay_service,
+        lan_discovery: settings.p2p_lan_discovery,
+        blocked_ips: settings.p2p_blocked_ips.clone(),
+        allowed_inbound_ips: settings.p2p_allowed_inbound_ips.clone(),
     }
 }
 

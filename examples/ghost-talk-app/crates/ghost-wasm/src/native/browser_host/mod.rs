@@ -5,6 +5,7 @@ mod interop;
 mod kaspa;
 mod media;
 mod metadata;
+mod p2p_node;
 mod rooms;
 mod runtime;
 mod signer;
@@ -29,6 +30,9 @@ pub(crate) async fn invoke(command: &str, args: Value) -> Result<Value, String> 
 }
 
 async fn invoke_runtime(command: &str, args: &Value) -> Result<Value, String> {
+    if command.starts_with("p2p_node_") {
+        return p2p_node::invoke(command, args).await;
+    }
     if command.starts_with("debug_log_") {
         return support::debug::invoke(command, args);
     }

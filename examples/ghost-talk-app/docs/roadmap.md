@@ -21,6 +21,8 @@ Rooms are exactly Private (invitation only) or Public (signed swarm announcement
 ## M6 Voice/video — 1:1 and Room voice and video implemented; HIL pending
 Application-owned adaptive route policy and HYDRA/GTR1/p2p-net/Kaspa composition reuse the root Ghost Talk voice SDK. 1:1 calls and Room voice share one BrowserVoiceSender/receiver; video adds a shared BrowserVideoSender that sends bounded JPEG frames over p2p-net only (never Kaspa). Room media is relayed by the Room owner. Remaining release evidence is device/audio/camera HIL and supported-platform lifecycle validation; a WebRTC media path and owner-independent Room fan-out are open product decisions.
 
+The desktop and mobile shells run p2p-net natively in the app process (direct listening, LAN discovery, optional relay service, IP block and inbound allow lists); the WASM node serves only the web build. Pending: device evidence for Android/iOS background node lifecycle.
+
 ## M8 Platform hardening
 Devuan, Windows, Android, Sonoma/Xcode 16.2/iOS and browser lifecycle/device testing.
 

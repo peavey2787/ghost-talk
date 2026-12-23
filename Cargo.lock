@@ -1255,12 +1255,14 @@ dependencies = [
 name = "ghost-realtime"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "blake3",
  "hex",
  "p2p-net",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]

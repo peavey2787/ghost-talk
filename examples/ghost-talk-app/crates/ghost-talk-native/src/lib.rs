@@ -14,6 +14,7 @@ mod kaskold_compat;
 mod kaspa_gateway;
 mod kaspa_wallet_events;
 mod mailbox_commands;
+mod p2p_node;
 mod peer_commands;
 mod time;
 mod validation;
@@ -44,6 +45,11 @@ use mailbox_commands::{
     wallet_monitor_start, wallet_monitor_stop, wallet_monitor_update_public, MonitorState,
 };
 use media_commands::{media_fetch_verified, media_import_local};
+use p2p_node::{
+    p2p_node_broadcast, p2p_node_connect, p2p_node_dial_error, p2p_node_local_binding,
+    p2p_node_send, p2p_node_shutdown, p2p_node_start, p2p_node_subscribe, p2p_node_unsubscribe,
+    P2pNodeState,
+};
 use peer_commands::{
     lookup_ghost_profile, publish_ghost_descriptor, resolve_ghost_peer, room_announcement_publish,
     room_announcement_sign, NameResolverState, PublicDirectoryState,
@@ -154,7 +160,16 @@ macro_rules! native_handler {
             mailbox_set_spend_mode,
             wallet_monitor_start,
             wallet_monitor_update_public,
-            wallet_monitor_stop
+            wallet_monitor_stop,
+            p2p_node_start,
+            p2p_node_local_binding,
+            p2p_node_connect,
+            p2p_node_send,
+            p2p_node_broadcast,
+            p2p_node_subscribe,
+            p2p_node_unsubscribe,
+            p2p_node_dial_error,
+            p2p_node_shutdown
         ]
     };
 }
@@ -172,6 +187,7 @@ pub fn run() {
             Ok(())
         })
         .manage(MonitorState::default())
+        .manage(P2pNodeState::default())
         .manage(KaspaGatewayState::default())
         .manage(PublicDirectoryState::default())
         .manage(NameResolverState::default())

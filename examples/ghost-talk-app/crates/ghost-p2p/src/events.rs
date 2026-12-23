@@ -38,12 +38,28 @@ impl From<NodeEventWire> for P2pNetEvent {
     }
 }
 
+/// Parse a p2p-net node event; events Ghost Talk does not route on yield `None`.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn parse_event(value: serde_json::Value) -> Option<P2pNetEvent> {
+    serde_json::from_value::<NodeEventWire>(value)
+        .ok()
+        .map(Into::into)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn event(json: &str) -> P2pNetEvent {
         serde_json::from_str::<NodeEventWire>(json).unwrap().into()
+    }
+
+    #[test]
+    fn unrouted_events_are_ignored() {
+        let value = serde_json::json!({"event": "relay_circuit_opened", "circuit_id": 1});
+        assert_eq!(parse_event(value), None);
+        let online = serde_json::json!({"event": "online"});
+        assert_eq!(parse_event(online), Some(P2pNetEvent::Online));
     }
 
     #[test]

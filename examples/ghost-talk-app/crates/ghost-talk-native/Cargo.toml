@@ -22,6 +22,7 @@ ghost-talk.workspace = true
 ghost-core = { path = "../ghost-core" }
 ghost-protocol = { path = "../ghost-protocol" }
 ghost-realtime.workspace = true
+p2p-net.workspace = true
 ghost-kaspa = { path = "../ghost-kaspa", features = ["upstream"] }
 kaspa-portal.workspace = true
 ghost-hydra = { path = "../ghost-hydra", features = ["native"] }

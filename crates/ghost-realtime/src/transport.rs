@@ -17,23 +17,47 @@ pub enum P2pRouteState {
     KaspaFallback,
 }
 
-/// Additional operator-owned p2p-net infrastructure. Empty lists keep
-/// p2p-net's own public bootstrap policy.
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+/// Operator-owned p2p-net infrastructure and the node's own network policy.
+/// Empty peer lists keep p2p-net's public bootstrap policy; empty IP lists
+/// admit every address.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct P2pInfrastructure {
     pub bootstrap_peers: Vec<String>,
     pub relay_peers: Vec<String>,
+    /// Serve as a Circuit Relay so peers that cannot listen reach each other.
+    pub relay_service: bool,
+    /// Find peers on the local network without any relay.
+    pub lan_discovery: bool,
+    /// Addresses/CIDR ranges never connected to or accepted from.
+    pub blocked_ips: Vec<String>,
+    /// When non-empty, inbound connections only from these addresses/ranges.
+    pub allowed_inbound_ips: Vec<String>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+impl Default for P2pInfrastructure {
+    fn default() -> Self {
+        Self {
+            bootstrap_peers: Vec::new(),
+            relay_peers: Vec::new(),
+            relay_service: false,
+            lan_discovery: true,
+            blocked_ips: Vec::new(),
+            allowed_inbound_ips: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct P2pStartConfig {
     pub network_id: String,
     pub profile_id: String,
     pub infrastructure: P2pInfrastructure,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct P2pIncoming {
     pub source_peer_id: String,
     pub topic: String,

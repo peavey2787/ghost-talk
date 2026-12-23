@@ -67,6 +67,7 @@ pub(crate) fn format_message_timestamp(timestamp_ms: f64) -> String {
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen(start)]
 pub fn start() {
+    native::install_p2p_host();
     yew::Renderer::<app::App>::new().render();
 }
 

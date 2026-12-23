@@ -2651,6 +2651,8 @@ dependencies = [
 name = "ghost-p2p"
 version = "0.1.0"
 dependencies = [
+ "futures-channel",
+ "futures-util",
  "ghost-realtime",
  "gloo-timers 0.3.0",
  "js-sys",
@@ -2692,6 +2694,7 @@ dependencies = [
 name = "ghost-realtime"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "blake3",
  "hex",
  "p2p-net",
@@ -2771,6 +2774,7 @@ dependencies = [
  "hex",
  "kaspa-portal",
  "keyring-core",
+ "p2p-net",
  "rand 0.8.8",
  "reqwest 0.12.28",
  "serde",

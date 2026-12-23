@@ -33,7 +33,7 @@ pub fn settings_view(props: &SettingsProps) -> Html {
       <section class="page">
         <div class="page-head"><div><h2>{"Settings"}</h2><p>{"Privacy, transport, wallet security, recovery, and Kaspa endpoints."}</p></div></div>
         {render_voice_settings(props, &state)}
-        {super::settings_p2p::render_p2p_settings(props)}
+        <super::settings_p2p::P2pSettings profile={props.profile.clone()} on_update={props.on_update.clone()} />
         {super::settings_retention::render_retention_settings(props)}
         {super::settings_notifications::render_notification_settings(props, &state)}
         {render_security_settings(props, &state)}

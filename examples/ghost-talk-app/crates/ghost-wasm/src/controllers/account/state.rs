@@ -11,7 +11,8 @@ pub(crate) fn update_setting(
     value: String,
 ) -> Result<ProfilePatch, String> {
     let mut settings = profile.settings.clone();
-    if !apply_choice(&mut settings, field, &value) && !apply_peer_list(&mut settings, field, &value)
+    if !apply_choice(&mut settings, field, &value)
+        && !apply_line_list(&mut settings, field, &value)?
     {
         return Err(format!("Unknown setting: {field}"));
     }
@@ -29,17 +30,31 @@ fn apply_choice(settings: &mut Settings, field: &str, value: &str) -> bool {
     true
 }
 
-fn apply_peer_list(settings: &mut Settings, field: &str, value: &str) -> bool {
-    let target = match field {
-        "p2pRelayPeers" => &mut settings.p2p_relay_peers,
-        "p2pBootstrapPeers" => &mut settings.p2p_bootstrap_peers,
-        _ => return false,
+/// One-entry-per-line lists: peer multiaddrs and IP addresses/CIDR ranges.
+/// IP rules are checked here so a typo is reported instead of stopping the node.
+fn apply_line_list(settings: &mut Settings, field: &str, value: &str) -> Result<bool, String> {
+    let lines = entry_lines(value);
+    if field.ends_with("Ips") {
+        ghost_realtime::validate_ip_rules(&lines)?;
+    }
+    let Some(target) = line_list_field(settings, field) else {
+        return Ok(false);
     };
-    *target = multiaddr_lines(value);
-    true
+    *target = lines;
+    Ok(true)
 }
 
-fn multiaddr_lines(value: &str) -> Vec<String> {
+fn line_list_field<'a>(settings: &'a mut Settings, field: &str) -> Option<&'a mut Vec<String>> {
+    match field {
+        "p2pRelayPeers" => Some(&mut settings.p2p_relay_peers),
+        "p2pBootstrapPeers" => Some(&mut settings.p2p_bootstrap_peers),
+        "p2pBlockedIps" => Some(&mut settings.p2p_blocked_ips),
+        "p2pAllowedInboundIps" => Some(&mut settings.p2p_allowed_inbound_ips),
+        _ => None,
+    }
+}
+
+fn entry_lines(value: &str) -> Vec<String> {
     value
         .lines()
         .map(str::trim)
@@ -56,6 +71,7 @@ pub(crate) fn update_boolean_setting(
     let mut settings = profile.settings.clone();
     if apply_runtime_boolean(&mut settings, field, checked)
         || apply_backup_boolean(&mut settings, field, checked)
+        || apply_p2p_boolean(&mut settings, field, checked)
     {
         return Ok(settings_patch(profile, settings));
     }
@@ -68,6 +84,15 @@ fn apply_runtime_boolean(settings: &mut Settings, field: &str, checked: bool) ->
         "requireSendPassword" => settings.require_send_password = checked,
         "messageNotifications" => settings.message_notifications = checked,
         "debugLogging" => settings.debug_logging = checked,
+        _ => return false,
+    }
+    true
+}
+
+fn apply_p2p_boolean(settings: &mut Settings, field: &str, checked: bool) -> bool {
+    match field {
+        "p2pRelayService" => settings.p2p_relay_service = checked,
+        "p2pLanDiscovery" => settings.p2p_lan_discovery = checked,
         _ => return false,
     }
     true

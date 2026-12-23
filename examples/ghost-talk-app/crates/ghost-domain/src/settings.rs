@@ -69,6 +69,18 @@ pub struct Settings {
     /// Operator-owned p2p-net relays that make browser peers reachable.
     #[serde(default)]
     pub p2p_relay_peers: Vec<String>,
+    /// Serve as a p2p-net relay for other Ghost Talk peers (apps only).
+    #[serde(default)]
+    pub p2p_relay_service: bool,
+    /// Find Ghost Talk peers on the local network without a relay.
+    #[serde(default = "yes")]
+    pub p2p_lan_discovery: bool,
+    /// IP addresses/CIDR ranges this node never connects to or accepts.
+    #[serde(default)]
+    pub p2p_blocked_ips: Vec<String>,
+    /// When non-empty, inbound connections only from these addresses/ranges.
+    #[serde(default)]
+    pub p2p_allowed_inbound_ips: Vec<String>,
 }
 
 impl Default for Settings {
@@ -90,6 +102,10 @@ impl Default for Settings {
             public_interests: String::new(),
             p2p_bootstrap_peers: Vec::new(),
             p2p_relay_peers: Vec::new(),
+            p2p_relay_service: false,
+            p2p_lan_discovery: true,
+            p2p_blocked_ips: Vec::new(),
+            p2p_allowed_inbound_ips: Vec::new(),
         }
     }
 }

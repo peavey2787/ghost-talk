@@ -37,6 +37,8 @@ pub fn ghost_node_config(kaspa_network: &str, infrastructure: &P2pInfrastructure
     };
     config.discovery.peer_cache_path = "peer-cache.json".into();
     config.discovery.namespace.app_id = GHOST_TALK_DISCOVERY_APP_ID.into();
+    config.discovery.lan.enabled = infrastructure.lan_discovery;
+    config.relay.enabled = infrastructure.relay_service;
     config
 }
 
@@ -55,6 +57,9 @@ mod tests {
         let infrastructure = P2pInfrastructure {
             bootstrap_peers: vec!["/dns4/boot.example/tcp/443/wss/p2p/boot".into()],
             relay_peers: vec!["/dns4/relay.example/tcp/443/wss/p2p/relay".into()],
+            relay_service: true,
+            lan_discovery: false,
+            ..P2pInfrastructure::default()
         };
         let config = ghost_node_config("testnet-10", &infrastructure);
         assert_eq!(config.network_id, p2p_network_id("testnet-10"));
@@ -66,6 +71,9 @@ mod tests {
         );
         assert_eq!(config.bootstrap_peers, infrastructure.bootstrap_peers);
         assert_eq!(config.relay_peers, infrastructure.relay_peers);
+        assert!(config.relay.enabled);
+        assert!(!config.discovery.lan.enabled);
+        assert!(P2pInfrastructure::default().lan_discovery);
         assert_eq!(storage_namespace("abc"), "ghost-talk:abc");
     }
 

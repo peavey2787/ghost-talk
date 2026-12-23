@@ -22,6 +22,12 @@ pub(crate) use transactions::{
     send_kaspa_and_patch, BroadcastPatch,
 };
 
+/// Whether this build runs its own p2p-net node (the app shells), so node
+/// policy settings such as relay service and IP lists apply.
+pub(crate) fn runs_native_node() -> bool {
+    crate::native::is_tauri()
+}
+
 pub(crate) async fn unlock_profile_runtime(
     profile: Profile,
     password: &str,

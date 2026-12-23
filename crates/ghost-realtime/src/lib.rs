@@ -21,6 +21,8 @@
 
 mod binding;
 mod gtr1;
+mod ip_policy;
+mod native_wire;
 #[cfg(feature = "p2p-net")]
 mod node;
 #[cfg(feature = "p2p-net")]
@@ -34,6 +36,10 @@ pub use binding::{LocalP2pBinding, SessionPeerBinding, SessionPeerBindings, MAX_
 pub use gtr1::{
     decode_gtr1, encode_gtr1, parse_hydra_id, parse_session_id, Gtr1Envelope, Gtr1Error,
     ReplayIdentity, GTR1_HEADER_LEN, GTR1_MAGIC, MAX_REALTIME_CIPHERTEXT_BYTES,
+};
+pub use ip_policy::{multiaddr_ip, validate_ip_rules, IpPolicy};
+pub use native_wire::{
+    NodePayload, NodeTopicMessage, NATIVE_NODE_EVENT, NATIVE_TOPIC_MESSAGE_EVENT,
 };
 #[cfg(feature = "p2p-net")]
 pub use node::{ghost_node_config, p2p_network_id, storage_namespace, GHOST_TALK_DISCOVERY_APP_ID};
