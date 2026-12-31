@@ -190,7 +190,7 @@ pub(crate) fn merge_realtime_controls(
         if next.iter().any(|existing| existing.id == control.id) {
             continue;
         }
-        if is_incoming_call_request(&control) {
+        if live_voice::is_call_request(&control.body) {
             incoming_call_chat = Some(control.chat_id.clone());
         }
         next.push(control);
@@ -201,10 +201,6 @@ pub(crate) fn merge_realtime_controls(
         runtime.select_chat(state, chat_id);
         runtime.select_tab(state, "Chats".into());
     }
-}
-
-fn is_incoming_call_request(control: &RealtimeControl) -> bool {
-    live_voice::decode_live(&control.body).is_some_and(|packet| packet.kind == "request")
 }
 
 pub(crate) fn merge_call_events(

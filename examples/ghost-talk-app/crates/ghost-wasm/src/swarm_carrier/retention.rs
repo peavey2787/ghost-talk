@@ -23,10 +23,6 @@ thread_local! {
     static POLICY: Cell<SwarmRetention> = Cell::new(SwarmRetention::default());
 }
 
-fn now_ms() -> u64 {
-    crate::now_ms().max(0.0) as u64
-}
-
 pub(crate) fn set_policy(policy: SwarmRetention) {
     POLICY.with(|current| current.set(policy.bounded()));
 }
@@ -37,12 +33,16 @@ fn policy() -> SwarmRetention {
 
 /// Hold one packet seen on, or published to, the mailbox topic.
 pub(crate) fn hold(packet: &SwarmMailboxPacket) {
-    STORE.with(|store| store.borrow_mut().hold(packet, now_ms(), policy()));
+    STORE.with(|store| {
+        store
+            .borrow_mut()
+            .hold(packet, crate::unix_millis(), policy())
+    });
 }
 
 /// The query this client publishes: everything held within its own window.
 pub(crate) fn missed_mail_query() -> Vec<u8> {
-    let since_secs = (now_ms() / 1000).saturating_sub(policy().max_age_secs());
+    let since_secs = (crate::unix_millis() / 1000).saturating_sub(policy().max_age_secs());
     SwarmMailQuery { since_secs }.encode()
 }
 
@@ -51,13 +51,13 @@ pub(crate) async fn answer(query: &[u8]) -> Result<(), String> {
     let Ok(query) = SwarmMailQuery::decode(query) else {
         return Ok(());
     };
-    let asked_at_ms = now_ms();
+    let asked_at_ms = crate::unix_millis();
     let delay = REPLY_MIN_DELAY_MS + js_sys::Math::random() * REPLY_JITTER_MS;
     TimeoutFuture::new(delay as u32).await;
     let replay = STORE.with(|store| {
         store
             .borrow_mut()
-            .reply(query, asked_at_ms, now_ms(), policy())
+            .reply(query, asked_at_ms, crate::unix_millis(), policy())
     });
     for packet in replay {
         super::publish(MAILBOX_TOPIC, &packet).await?;

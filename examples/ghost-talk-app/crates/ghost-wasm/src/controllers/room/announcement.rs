@@ -37,7 +37,7 @@ pub(crate) async fn announce_on_kaspa(
     password: &str,
     room: &Room,
 ) -> Result<BroadcastPatch, String> {
-    let now = crate::now_ms().max(0.0) as u64;
+    let now = crate::unix_millis();
     let announcement = RoomAnnouncement::for_room(room, now, KASPA_LISTING_LIFETIME_MS)
         .ok_or_else(|| "Only public rooms can be announced".to_string())?;
     let result: BroadcastResult = room_announcement(

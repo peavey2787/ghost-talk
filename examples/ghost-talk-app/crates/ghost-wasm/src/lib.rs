@@ -48,6 +48,12 @@ pub(crate) fn now_ms() -> f64 {
     js_sys::Date::now()
 }
 
+/// [`now_ms`] as whole Unix milliseconds.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn unix_millis() -> u64 {
+    now_ms().max(0.0) as u64
+}
+
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn format_message_timestamp(timestamp_ms: f64) -> String {
     let date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(timestamp_ms));

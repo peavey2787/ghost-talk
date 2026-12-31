@@ -62,7 +62,7 @@ async fn run(profile_id: &str, state: &AppState, live: &AppRuntime) {
     else {
         return;
     };
-    let started_ms = js_sys::Date::now().max(0.0) as u64;
+    let started_ms = crate::unix_millis();
     match native::mailbox_archive_since(&profile, since_ms(synced_ms, started_ms)).await {
         Ok(mailbox) => {
             deliver(profile_id, mailbox, state, live);

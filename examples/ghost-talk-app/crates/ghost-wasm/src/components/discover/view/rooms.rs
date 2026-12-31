@@ -12,7 +12,7 @@ pub(super) fn discoverable_rooms(
     profile: &Profile,
     heard: &[RoomAnnouncement],
 ) -> Vec<RoomAnnouncement> {
-    let now = crate::now_ms().max(0.0) as u64;
+    let now = crate::unix_millis();
     let mut rooms: Vec<RoomAnnouncement> = profile
         .rooms
         .iter()

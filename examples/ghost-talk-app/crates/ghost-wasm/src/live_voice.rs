@@ -47,6 +47,11 @@ pub fn body_kind(body: &str) -> &'static str {
     }
 }
 
+/// True when a decrypted body asks to start a call.
+pub fn is_call_request(body: &str) -> bool {
+    decode_live(body).is_some_and(|packet| packet.kind == "request")
+}
+
 /// True when a decrypted body belongs to the realtime (non-transcript) plane.
 pub fn is_realtime_body(body: &str) -> bool {
     ghost_voice::is_media_body(body)

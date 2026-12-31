@@ -60,7 +60,7 @@ async fn signed(
     cache: &SignedCache,
     room: &Room,
 ) -> Option<RoomAnnouncement> {
-    let now = crate::now_ms().max(0.0) as u64;
+    let now = crate::unix_millis();
     let cached = cache.borrow().get(&room.id).cloned();
     if let Some(cached) = cached.filter(|cached| still_current(cached, room, now)) {
         return Some(cached);

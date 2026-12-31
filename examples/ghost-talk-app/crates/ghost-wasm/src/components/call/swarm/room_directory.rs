@@ -24,7 +24,7 @@ impl PartialEq for RoomListings {
 impl RoomListings {
     /// Listings that are still fresh now, sorted by name.
     pub fn fresh(&self) -> Vec<RoomAnnouncement> {
-        self.directory.borrow().listings(now_ms())
+        self.directory.borrow().listings(crate::unix_millis())
     }
 }
 
@@ -53,7 +53,11 @@ impl RoomDirectoryTracker {
         if ghost_kaspa::verify_room_announcement(&announcement).is_err() {
             return;
         }
-        if self.directory.borrow_mut().admit(announcement, now_ms()) {
+        if self
+            .directory
+            .borrow_mut()
+            .admit(announcement, crate::unix_millis())
+        {
             let mut counter = self.counter.borrow_mut();
             *counter = counter.wrapping_add(1);
             self.version.set(*counter);
@@ -74,8 +78,4 @@ pub(crate) fn use_room_directory_tracker() -> RoomDirectoryTracker {
         counter: use_mut_ref(|| 0u64),
         version: use_state(|| 0u64),
     }
-}
-
-fn now_ms() -> u64 {
-    crate::now_ms().max(0.0) as u64
 }

@@ -6,6 +6,9 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::native::browser_host::support::debug;
 
+mod backfill;
+use backfill::backfill;
+
 const RECONNECT_DELAY_MS: u32 = 3_000;
 /// Kaspa produces blocks every fraction of a second, so a subscription that
 /// stays silent this long has stalled even though its socket is open.
@@ -167,47 +170,21 @@ async fn pump_blocks(target: &StreamTarget, api: &NetworkApi, blocks: &mut u64) 
         if !target.alive.get() {
             return "stopped".into();
         }
-        deliver(target, block, blocks);
+        deliver(target, block, crate::unix_millis(), blocks);
     }
 }
 
-fn deliver(target: &StreamTarget, block: OwnedBlockAddedNotification, blocks: &mut u64) {
+fn deliver(
+    target: &StreamTarget,
+    block: OwnedBlockAddedNotification,
+    mined_at_ms: u64,
+    blocks: &mut u64,
+) {
     *blocks += 1;
     target.last_block.replace(Some(block.block_hash.clone()));
     let event = live_block_event(block);
     trace_block(*blocks, &event);
-    handle_live_block(&target.profile_id, &target.network, event);
-}
-
-/// Deliver blocks mined after the last delivered one. Duplicates of blocks
-/// the new subscription also reports are harmless: carriers are idempotent
-/// by txid and realtime bodies are replay-guarded.
-async fn backfill(target: &StreamTarget, blocks: &mut u64) {
-    let Some(anchor) = target.last_block.borrow().clone() else {
-        return;
-    };
-    let portal = target.portal.borrow().clone();
-    match portal.blocks_since(&anchor).await {
-        Ok(missed) => {
-            let count = missed.len();
-            for block in missed
-                .into_iter()
-                .filter(|block| block.block_hash != anchor)
-            {
-                if !target.alive.get() {
-                    return;
-                }
-                deliver(target, block, blocks);
-            }
-            debug::record(
-                "info",
-                "kaspa",
-                "live-stream-backfilled",
-                format!("blocks={count}"),
-            );
-        }
-        Err(error) => debug::record("warn", "kaspa", "live-stream-backfill-failed", error),
-    }
+    handle_live_block(&target.profile_id, &target.network, event, mined_at_ms);
 }
 
 /// Reopen the socket with a fixed backoff; `None` once the stream is stopped.
@@ -274,7 +251,7 @@ fn live_block_event(block: OwnedBlockAddedNotification) -> LiveBlockEvent {
     }
 }
 
-fn handle_live_block(profile_id: &str, network: &str, event: LiveBlockEvent) {
+fn handle_live_block(profile_id: &str, network: &str, event: LiveBlockEvent, mined_at_ms: u64) {
     if event.observations.is_empty() {
         return;
     }
@@ -282,7 +259,7 @@ fn handle_live_block(profile_id: &str, network: &str, event: LiveBlockEvent) {
     let mailbox = event
         .observations
         .into_iter()
-        .map(ghost_kaspa::live_mailbox_event)
+        .map(|observation| ghost_kaspa::live_mailbox_event(observation, mined_at_ms))
         .collect();
     let live = WalletLiveEvent {
         profile_id: profile_id.to_owned(),

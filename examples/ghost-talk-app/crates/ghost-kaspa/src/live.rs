@@ -10,15 +10,27 @@ pub fn fallback_live_event_id(block_hash: &str, tx_index: usize, payload: &[u8])
     hex::encode(hasher.finalize())
 }
 
-/// The mailbox event both hosts emit for one Kaspa-carried live observation.
+/// Kaspa's target block interval; the DAA score rises by one per block.
+const BLOCK_INTERVAL_MS: u64 = 100;
+
+/// Approximate mining time of a backfilled block, from how far its DAA score
+/// trails the node's current one. Portal reports no block timestamps.
+pub fn mined_at_ms(daa_score: u64, tip_daa_score: u64, now_ms: u64) -> u64 {
+    let blocks_ago = tip_daa_score.saturating_sub(daa_score);
+    now_ms.saturating_sub(blocks_ago.saturating_mul(BLOCK_INTERVAL_MS))
+}
+
+/// The mailbox event both hosts emit for one Kaspa-carried live observation
+/// mined at `mined_at_ms`.
 pub fn live_mailbox_event(
     observation: ghost_core::TransactionObservation,
+    mined_at_ms: u64,
 ) -> ghost_api::MailboxEvent {
     ghost_api::MailboxEvent {
         transaction_id: observation.txid,
         blue_score: observation.daa_score.to_string(),
         payload_hex: hex::encode(observation.payload),
-        block_time: None,
+        block_time: Some(mined_at_ms),
         via_swarm: false,
     }
 }
@@ -61,18 +73,28 @@ pub fn is_live_ghost_carrier(payload: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{archive_mailbox_event, is_live_ghost_carrier, live_mailbox_event};
+    use super::{archive_mailbox_event, is_live_ghost_carrier, live_mailbox_event, mined_at_ms};
 
     #[test]
     fn live_observations_become_kaspa_carried_mailbox_events() {
-        let event = live_mailbox_event(ghost_core::TransactionObservation {
+        let observation = ghost_core::TransactionObservation {
             txid: "ab".into(),
             daa_score: 7,
             payload: b"GHST".to_vec(),
-        });
+        };
+        let event = live_mailbox_event(observation, 1_000);
         assert_eq!(event.blue_score, "7");
         assert_eq!(event.payload_hex, "47485354");
-        assert!(!event.via_swarm && event.block_time.is_none());
+        assert_eq!(event.block_time, Some(1_000));
+        assert!(!event.via_swarm);
+    }
+
+    #[test]
+    fn backfilled_blocks_are_dated_by_their_distance_from_the_tip() {
+        assert_eq!(mined_at_ms(400, 1_000, 100_000), 40_000);
+        assert_eq!(mined_at_ms(1_000, 1_000, 100_000), 100_000);
+        // An unknown or older tip counts as just mined.
+        assert_eq!(mined_at_ms(1_000, 0, 100_000), 100_000);
     }
 
     #[test]

@@ -10,7 +10,8 @@ use super::{
     super::contact_accept::handle_contact_accepted,
     super::state::native,
     call_mailbox::{
-        apply_incoming_request, collect_call_runtime_events, enqueue_bootstrap_call_control,
+        apply_incoming_request, collect_call_runtime_events, drop_expired_call_request,
+        enqueue_bootstrap_call_control,
     },
     change_log::MailboxChangeLog,
     plaintext::{
@@ -153,7 +154,8 @@ pub(super) async fn process_mailbox_envelope(
     realtime_controls: &mut Vec<RealtimeControl>,
     call_events: &mut Vec<CallRuntimeEvent>,
 ) -> Result<(Profile, ghost_domain::mailbox::PacketDisposition), String> {
-    let result = native::receive_mailbox(&profile, password, &envelope.envelope_hex).await?;
+    let mut result = native::receive_mailbox(&profile, password, &envelope.envelope_hex).await?;
+    drop_expired_call_request(&mut result, envelope.block_time, crate::unix_millis());
     changes.track_result(&profile, &result);
     let call_signal_is_new = result
         .call_signal

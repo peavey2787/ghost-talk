@@ -87,8 +87,7 @@ fn mailbox_event(runtime: &CallRuntime, packet: &[u8]) -> Option<WalletLiveEvent
         .chain(&wallet.public.change_addresses)
         .cloned()
         .collect();
-    let received_at_secs = (crate::now_ms() / 1000.0).max(0.0) as u64;
-    let event = swarm_carrier::mailbox_event(packet, &addresses, received_at_secs)?;
+    let event = swarm_carrier::mailbox_event(packet, &addresses, crate::unix_millis())?;
     Some(WalletLiveEvent {
         profile_id: profile.id.clone(),
         snapshot: None,

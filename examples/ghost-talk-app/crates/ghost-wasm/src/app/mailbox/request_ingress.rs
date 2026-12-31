@@ -75,7 +75,7 @@ fn is_direct_chat_request(incoming: &HydraIncomingRequestProjection) -> bool {
     incoming.call_id.is_none() && incoming.room_invite.is_none()
 }
 
-fn is_call_bootstrap_request(incoming: &HydraIncomingRequestProjection) -> bool {
+pub(super) fn is_call_bootstrap_request(incoming: &HydraIncomingRequestProjection) -> bool {
     incoming.call_id.is_some() && incoming.call_action.as_deref().unwrap_or("request") == "request"
 }
 
@@ -220,6 +220,5 @@ fn project_incoming_request(
     }
 }
 
-#[cfg(test)]
 #[cfg(test)]
 mod tests;

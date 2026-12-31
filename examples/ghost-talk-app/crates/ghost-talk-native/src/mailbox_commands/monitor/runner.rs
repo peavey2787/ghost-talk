@@ -57,6 +57,7 @@ impl WalletMonitorWorker {
             );
         }
         self.publish_directory_updates(&observations, event.daa_score);
+        let seen_at_ms = crate::time::unix_millis();
         let _ = self.app.emit(
             "ghost://wallet-live",
             WalletLiveEvent {
@@ -65,7 +66,7 @@ impl WalletMonitorWorker {
                 checkpoint: self.checkpoint.clone(),
                 mailbox: observations
                     .into_iter()
-                    .map(ghost_kaspa::live_mailbox_event)
+                    .map(|observation| ghost_kaspa::live_mailbox_event(observation, seen_at_ms))
                     .collect(),
             },
         );

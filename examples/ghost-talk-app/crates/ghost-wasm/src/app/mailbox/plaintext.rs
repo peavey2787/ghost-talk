@@ -113,7 +113,7 @@ pub(crate) fn insert_direct_message(
                 body: body.to_string(),
                 created_at: envelope
                     .block_time
-                    .map(|value| value as f64 * 1000.0)
+                    .map(|sent_at_ms| sent_at_ms as f64)
                     .unwrap_or_else(crate::now_ms),
                 txid: Some(envelope.transaction_id.clone()),
                 send_state: Some("delivered".into()),
@@ -292,3 +292,6 @@ pub(crate) fn apply_incoming_reaction(chats: &mut ChatStore, received: &Received
         );
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,10 +1,32 @@
-use super::request_ingress::upsert_incoming_request;
+use super::request_ingress::{is_call_bootstrap_request, upsert_incoming_request};
 use crate::app::state::live_voice;
 use crate::model::{
     CallRuntimeEvent, Chat, ChatStore, ContactStore, HydraIncomingRequestProjection,
     HydraMailboxResult, Profile, RealtimeControl, Settings,
 };
 use ghost_domain::identity::{optional_binding_matches, PeerBinding};
+/// Forget a call request that is too old to ring, in whichever of its three
+/// carriers it came, so it neither rings, opens a chat, nor gets a paid
+/// decline. Hang-ups always pass: they may end a call still ringing here.
+pub(super) fn drop_expired_call_request(
+    result: &mut HydraMailboxResult,
+    sent_at_ms: Option<u64>,
+    now_ms: u64,
+) {
+    if ghost_domain::call::still_ringing(sent_at_ms, now_ms) {
+        return;
+    }
+    result
+        .call_signal
+        .take_if(|signal| signal.action == "request");
+    result
+        .incoming_request
+        .take_if(|request| is_call_bootstrap_request(request));
+    result
+        .received
+        .take_if(|received| live_voice::is_call_request(&received.plaintext));
+}
+
 pub(super) fn collect_call_runtime_events(
     call_signal_is_new: bool,
     result: &HydraMailboxResult,
@@ -104,12 +126,11 @@ pub(super) fn apply_incoming_request(
     let Some(request) = result.incoming_request().cloned() else {
         return;
     };
-    if is_non_request_call_control(&request) {
+    if request.call_id.is_some() && !is_call_bootstrap_request(&request) {
         return;
     }
     upsert_incoming_request(contacts, chats, settings, request);
 }
 
-fn is_non_request_call_control(request: &HydraIncomingRequestProjection) -> bool {
-    request.call_id.is_some() && request.call_action.as_deref().unwrap_or("request") != "request"
-}
+#[cfg(test)]
+mod tests;

@@ -98,7 +98,7 @@ fn send_media(runtime: &CallRuntime, medium: Medium, bytes: &[u8]) {
         return;
     }
     let sequence = next_sequence(runtime);
-    let timestamp_ms = crate::now_ms().max(0.0) as u64;
+    let timestamp_ms = crate::unix_millis();
     let packet = RoomMediaPacket::new(room_id, local_hydra, sequence, timestamp_ms, bytes);
     if let Ok(body) = medium.encode(&packet) {
         fan(&profile, room, None, medium, &body, &runtime.realtime);

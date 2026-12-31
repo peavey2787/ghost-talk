@@ -7,6 +7,8 @@ pub struct MailboxEvent {
     #[serde(default)]
     pub blue_score: String,
     pub payload_hex: String,
+    /// When the carrier was mined, sent over the swarm, or seen live, in
+    /// Unix milliseconds.
     pub block_time: Option<u64>,
     /// True for frames received over the p2p-net swarm mailbox rather than
     /// from a Kaspa block; such content is not stored on Kaspa.
