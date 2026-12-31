@@ -1,7 +1,7 @@
 //! Ghost Talk's p2p-net node policy, shared by every host that starts a node
 //! for Ghost Talk conversations.
 
-use p2p_net::NodeConfig;
+use p2p_net::{IpFilterConfig, IpRule, NodeConfig};
 
 use crate::P2pInfrastructure;
 
@@ -39,7 +39,21 @@ pub fn ghost_node_config(kaspa_network: &str, infrastructure: &P2pInfrastructure
     config.discovery.namespace.app_id = GHOST_TALK_DISCOVERY_APP_ID.into();
     config.discovery.lan.enabled = infrastructure.lan_discovery;
     config.relay.enabled = infrastructure.relay_service;
+    config.ip_filter = IpFilterConfig {
+        blocked: infrastructure.blocked_ips.clone(),
+        allowed_inbound: infrastructure.allowed_inbound_ips.clone(),
+    };
     config
+}
+
+/// Checks a settings list of IP addresses and CIDR ranges, naming the first
+/// invalid entry, so a typo is reported before it reaches a node.
+pub fn validate_ip_rules(rules: &[String]) -> Result<(), String> {
+    rules.iter().try_for_each(|rule| {
+        rule.parse::<IpRule>()
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    })
 }
 
 #[cfg(test)]
@@ -59,7 +73,8 @@ mod tests {
             relay_peers: vec!["/dns4/relay.example/tcp/443/wss/p2p/relay".into()],
             relay_service: true,
             lan_discovery: false,
-            ..P2pInfrastructure::default()
+            blocked_ips: vec!["203.0.113.0/24".into()],
+            allowed_inbound_ips: vec!["192.168.1.0/24".into()],
         };
         let config = ghost_node_config("testnet-10", &infrastructure);
         assert_eq!(config.network_id, p2p_network_id("testnet-10"));
@@ -73,8 +88,20 @@ mod tests {
         assert_eq!(config.relay_peers, infrastructure.relay_peers);
         assert!(config.relay.enabled);
         assert!(!config.discovery.lan.enabled);
+        assert_eq!(config.ip_filter.blocked, infrastructure.blocked_ips);
+        assert_eq!(
+            config.ip_filter.allowed_inbound,
+            infrastructure.allowed_inbound_ips
+        );
         assert!(P2pInfrastructure::default().lan_discovery);
         assert_eq!(storage_namespace("abc"), "ghost-talk:abc");
+    }
+
+    #[test]
+    fn ip_rules_are_checked_before_they_are_saved() {
+        assert!(validate_ip_rules(&["10.0.0.1".into(), "fd00::/8".into()]).is_ok());
+        let error = validate_ip_rules(&["10.0.0.1".into(), "typo".into()]).unwrap_err();
+        assert!(error.contains("typo"), "{error}");
     }
 
     /// Pins the p2p-net browser event/binding schema mirrored by the Ghost

@@ -15,8 +15,7 @@ publish = false
 [features]
 # `p2p-net` adds the native/browser NodeHandle helpers (game-peer routing and
 # the Ghost Talk node configuration). Consumers that only need the wire
-# contract, such as the reference application's Kaspa-pinned WASM graph,
-# disable default features so p2p-net's WASM ABI family never enters their lock.
+# contract, such as `ghost-voice`, disable default features.
 default = ["p2p-net"]
 p2p-net = ["dep:p2p-net"]
 

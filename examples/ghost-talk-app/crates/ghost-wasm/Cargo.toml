@@ -17,7 +17,7 @@ ghost-core = { path = "../ghost-core" }
 ghost-domain = { path = "../ghost-domain" }
 ghost-protocol = { path = "../ghost-protocol" }
 ghost-p2p = { path = "../ghost-p2p" }
-ghost-realtime = { path = "../../../../crates/ghost-realtime", default-features = false }
+ghost-realtime = { path = "../../../../crates/ghost-realtime" }
 ghost-voice = { path = "../../../../crates/ghost-voice" }
 ghost-contacts = { path = "../ghost-contacts" }
 ghost-chat = { path = "../ghost-chat" }

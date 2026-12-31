@@ -3,7 +3,6 @@
 //! the app runs a full native node (direct listeners, LAN discovery, optional
 //! relay service, IP policy) instead of a browser-restricted one.
 
-mod admission;
 mod delivery;
 mod platform;
 mod service;
@@ -57,7 +56,13 @@ pub(crate) async fn p2p_node_connect(
     state: State<'_, P2pNodeState>,
     address: String,
 ) -> Result<(), String> {
-    state.connect(address).await
+    let address = address
+        .parse()
+        .map_err(|_| format!("invalid p2p address: {address}"))?;
+    let node = state.node().await?;
+    node.connect_peer(address)
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]

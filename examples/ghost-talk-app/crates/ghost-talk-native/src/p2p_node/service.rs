@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use ghost_realtime::{
-    ghost_node_config, IpPolicy, LocalP2pBinding, P2pStartConfig, NATIVE_NODE_EVENT,
+    ghost_node_config, LocalP2pBinding, P2pStartConfig, NATIVE_NODE_EVENT,
     NATIVE_TOPIC_MESSAGE_EVENT,
 };
 use p2p_net::NodeHandle;
@@ -26,7 +26,6 @@ pub(crate) struct P2pNodeState {
 #[derive(Default)]
 struct Running {
     node: Option<NodeHandle>,
-    policy: IpPolicy,
     events: Option<JoinHandle<()>>,
     subscriptions: HashMap<u64, JoinHandle<()>>,
 }
@@ -60,38 +59,15 @@ impl P2pNodeState {
     ) -> Result<LocalP2pBinding, String> {
         let mut running = self.inner.lock().await;
         stop(&mut running).await;
-        let policy = IpPolicy::new(&config.infrastructure)?;
         let node_config = ghost_node_config(&config.network_id, &config.infrastructure);
         let node = super::platform::start(node_config, data_dir).await?;
-        running.events = Some(spawn(forward_events(
-            app.clone(),
-            node.clone(),
-            policy.clone(),
-        )));
-        running.policy = policy;
+        running.events = Some(spawn(forward_events(app.clone(), node.clone())));
         running.node = Some(node.clone());
         Ok(binding(&node).await)
     }
 
     pub(crate) async fn node(&self) -> Result<NodeHandle, String> {
         self.inner.lock().await.node()
-    }
-
-    /// Dials `address` unless the IP policy blocks it.
-    pub(crate) async fn connect(&self, address: String) -> Result<(), String> {
-        let (node, admitted) = {
-            let running = self.inner.lock().await;
-            (running.node()?, running.policy.admits_dial(&address))
-        };
-        if !admitted {
-            return Err(format!("{address} is on the blocked IP list"));
-        }
-        let address = address
-            .parse()
-            .map_err(|_| format!("invalid p2p address: {address}"))?;
-        node.connect_peer(address)
-            .await
-            .map_err(|error| error.to_string())
     }
 
     pub(crate) async fn local_binding(&self) -> Result<LocalP2pBinding, String> {
@@ -149,11 +125,10 @@ async fn binding(node: &NodeHandle) -> LocalP2pBinding {
     .with_peer_suffixes()
 }
 
-async fn forward_events(app: AppHandle, node: NodeHandle, policy: IpPolicy) {
+async fn forward_events(app: AppHandle, node: NodeHandle) {
     loop {
         let mut events = node.subscribe_events();
         while let Ok(event) = events.recv().await {
-            super::admission::enforce(&node, &policy, &event).await;
             let _ = app.emit(NATIVE_NODE_EVENT, event);
         }
         tokio::time::sleep(EVENT_RESUBSCRIBE_DELAY).await;
