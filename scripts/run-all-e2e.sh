@@ -30,8 +30,8 @@ rm -rf "$ROOT/target/build/frontend"
 run cargo build --release --manifest-path "$E2E/harness/Cargo.toml"
 HARNESS="$E2E/harness/target/release/ghost-e2e"
 
-run "$HARNESS" ensure --network "$NETWORK" --min-kas "${GHOST_E2E_MIN_DEV_KAS:-25}"
-run "$HARNESS" fund --network "$NETWORK" --min-kas 5 --topup-kas 10
+run "$HARNESS" ensure --network "$NETWORK" ${GHOST_E2E_MIN_DEV_KAS:+--min-kas "$GHOST_E2E_MIN_DEV_KAS"}
+run "$HARNESS" fund --network "$NETWORK"
 "$HARNESS" status --network "$NETWORK" > "$OUT/wallets.json"
 
 "$HARNESS" relay --network "$NETWORK" > "$OUT/relay.json" 2>"$OUT/relay.err" &

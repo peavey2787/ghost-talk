@@ -2,38 +2,40 @@ use super::contact_signatures::{
     sign_call_signal, sign_contact_accept, sign_contact_request, sign_gtcd, sign_kktp_session_end,
     verify_call_signal, verify_contact_accept, verify_contact_request, verify_kktp_session_end,
 };
+#[cfg(feature = "upstream")]
+pub(crate) fn address_for(private_key: &[u8; 32]) -> String {
+    let xonly = kaspa_portal::wallet::derivation::bip32::pubkey_from_raw_key(private_key)
+        .expect("valid test key");
+    kaspa_portal::primitives::address::encode_p2pk_address(&xonly, "kaspatest")
+}
+
+#[cfg(feature = "upstream")]
+pub(crate) fn signed_descriptor(
+    private_key: &[u8; 32],
+    hydra_byte: u8,
+) -> ghost_protocol::GhostContactDescriptor {
+    let mut descriptor = ghost_protocol::GhostContactDescriptor {
+        version: 1,
+        kaspa_address: address_for(private_key),
+        hydra_contact_card_b64: "AQIDBA==".to_owned(),
+        display_name: "test peer".to_owned(),
+        hydra_identity_id: hex::encode([hydra_byte; 32]),
+        discoverable: false,
+        username: String::new(),
+        description: String::new(),
+        interests: Vec::new(),
+        avatar: None,
+        capabilities: vec!["hydra-v1".to_owned()],
+        expires_daa: None,
+        signature_hex: String::new(),
+    };
+    sign_gtcd(&mut descriptor, private_key).expect("sign GTCD");
+    descriptor
+}
+
 #[cfg(all(test, feature = "upstream"))]
 mod contact_bootstrap_tests {
     use super::*;
-
-    fn address_for(private_key: &[u8; 32]) -> String {
-        let xonly = kaspa_portal::wallet::derivation::bip32::pubkey_from_raw_key(private_key)
-            .expect("valid test key");
-        kaspa_portal::primitives::address::encode_p2pk_address(&xonly, "kaspatest")
-    }
-
-    fn signed_descriptor(
-        private_key: &[u8; 32],
-        hydra_byte: u8,
-    ) -> ghost_protocol::GhostContactDescriptor {
-        let mut descriptor = ghost_protocol::GhostContactDescriptor {
-            version: 1,
-            kaspa_address: address_for(private_key),
-            hydra_contact_card_b64: "AQIDBA==".to_owned(),
-            display_name: "test peer".to_owned(),
-            hydra_identity_id: hex::encode([hydra_byte; 32]),
-            discoverable: false,
-            username: String::new(),
-            description: String::new(),
-            interests: Vec::new(),
-            avatar: None,
-            capabilities: vec!["hydra-v1".to_owned()],
-            expires_daa: None,
-            signature_hex: String::new(),
-        };
-        sign_gtcd(&mut descriptor, private_key).expect("sign GTCD");
-        descriptor
-    }
 
     #[test]
     fn contact_request_signature_binds_recipient_destination() {

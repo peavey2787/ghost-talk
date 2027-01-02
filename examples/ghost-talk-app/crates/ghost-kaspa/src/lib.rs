@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod answered;
 mod contact_preview;
 mod descriptor;
 mod history;
@@ -7,6 +8,7 @@ mod live;
 mod node_session;
 mod room_announcement;
 pub mod wallet;
+pub use answered::drop_answered_requests;
 pub use contact_preview::preview_contact_request;
 pub use descriptor::{build_private_descriptor, build_signed_descriptor};
 pub use history::project_wallet_history_entry;

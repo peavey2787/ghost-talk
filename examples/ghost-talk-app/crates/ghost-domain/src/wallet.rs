@@ -27,6 +27,11 @@ impl WalletProjection {
             .unwrap_or("")
     }
 
+    /// Every address this wallet has derived, receive addresses first.
+    pub fn all_addresses(&self) -> impl Iterator<Item = &String> {
+        self.receive_addresses.iter().chain(&self.change_addresses)
+    }
+
     /// Merge only monotonic derivation progress. Late asynchronous network
     /// completions are not allowed to roll back a newer wallet observation.
     pub fn merge_progress(&mut self, incoming: Self) {
@@ -66,5 +71,15 @@ mod tests {
         });
         assert_eq!(current.receive_addresses.len(), 2);
         assert_eq!(current.next_receive_index, 1);
+    }
+
+    #[test]
+    fn all_addresses_covers_receive_and_change_addresses() {
+        let wallet = WalletProjection {
+            receive_addresses: vec!["a".into(), "b".into()],
+            change_addresses: vec!["c".into()],
+            ..Default::default()
+        };
+        assert!(wallet.all_addresses().eq(["a", "b", "c"]));
     }
 }

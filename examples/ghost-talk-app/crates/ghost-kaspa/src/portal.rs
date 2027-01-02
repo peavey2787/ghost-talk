@@ -4,7 +4,7 @@ pub mod upstream {
 }
 
 #[cfg(test)]
-mod bootstrap_tests;
+pub(crate) mod bootstrap_tests;
 mod carriers;
 mod client;
 mod contact_signatures;

@@ -122,10 +122,12 @@ pub(super) fn apply_incoming_request(
     chats: &mut ChatStore,
     settings: &Settings,
     result: &HydraMailboxResult,
+    sent_at_ms: Option<u64>,
 ) {
-    let Some(request) = result.incoming_request().cloned() else {
+    let Some(mut request) = result.incoming_request().cloned() else {
         return;
     };
+    request.sent_at_ms = sent_at_ms;
     if request.call_id.is_some() && !is_call_bootstrap_request(&request) {
         return;
     }

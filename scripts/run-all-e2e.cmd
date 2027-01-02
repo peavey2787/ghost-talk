@@ -12,7 +12,8 @@ set "E2E=%APP%\e2e"
 set "OUT=%ROOT%\target\e2e"
 set "EXIT_CODE=1"
 if "%GHOST_E2E_NETWORK%"=="" set "GHOST_E2E_NETWORK=testnet-10"
-if "%GHOST_E2E_MIN_DEV_KAS%"=="" set "GHOST_E2E_MIN_DEV_KAS=25"
+set "DEV_MIN="
+if not "%GHOST_E2E_MIN_DEV_KAS%"=="" set "DEV_MIN=--min-kas %GHOST_E2E_MIN_DEV_KAS%"
 if not "%~1"=="" (echo ERROR: run-all-e2e accepts no filters; every scenario is mandatory. & set "EXIT_CODE=2" & goto :report)
 if not exist "%OUT%" mkdir "%OUT%"
 
@@ -36,8 +37,8 @@ if not "%BUILD%"=="0" goto :report
 
 cargo build --release --manifest-path "%E2E%\harness\Cargo.toml" || goto :report
 set "HARNESS=%E2E%\harness\target\release\ghost-e2e.exe"
-"%HARNESS%" ensure --network %GHOST_E2E_NETWORK% --min-kas %GHOST_E2E_MIN_DEV_KAS% || goto :report
-"%HARNESS%" fund --network %GHOST_E2E_NETWORK% --min-kas 5 --topup-kas 10 || goto :report
+"%HARNESS%" ensure --network %GHOST_E2E_NETWORK% %DEV_MIN% || goto :report
+"%HARNESS%" fund --network %GHOST_E2E_NETWORK% || goto :report
 "%HARNESS%" status --network %GHOST_E2E_NETWORK% > "%OUT%\wallets.json" || goto :report
 
 if exist "%OUT%\relay.json" del "%OUT%\relay.json"

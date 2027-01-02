@@ -68,5 +68,6 @@ fn project_request(
             .as_ref()
             .map(|invite| invite.call_id.clone()),
         call_action: request.call_invite.map(|invite| invite.action),
+        sent_at_ms: None,
     }
 }

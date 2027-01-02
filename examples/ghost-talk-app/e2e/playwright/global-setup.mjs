@@ -14,7 +14,7 @@ export default function globalSetup() {
     throw new Error(`E2E harness not built (${harness}); run scripts/run-all-e2e first`);
   }
   const network = process.env.GHOST_E2E_NETWORK || 'testnet-10';
-  execFileSync(harness, ['fund', '--network', network, '--min-kas', '5', '--topup-kas', '10'], {
+  execFileSync(harness, ['fund', '--network', network], {
     stdio: 'inherit',
   });
 }

@@ -228,6 +228,8 @@ mod tests {
     const MNEMONIC: &str =
         "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 
+    const PASSWORD: &str = "backup password";
+
     fn mnemonic_runtime() -> VaultRuntime {
         let mut runtime = VaultRuntime::new();
         import_text(&mut runtime, "mnemonic", MNEMONIC, "").expect("mnemonic imports");
@@ -250,9 +252,9 @@ mod tests {
     #[test]
     fn byte_import_dispatch_covers_portable_recovery_and_rejection() {
         let source = mnemonic_runtime();
-        let portable = source.portable_backup("pw").expect("portable backup");
+        let portable = source.portable_backup(PASSWORD).expect("portable backup");
         let mut runtime = VaultRuntime::new();
-        import_bytes(&mut runtime, "portable", &portable, "pw").expect("portable imports");
+        import_bytes(&mut runtime, "portable", &portable, PASSWORD).expect("portable imports");
         import_bytes(&mut runtime, "recovery", MNEMONIC.as_bytes(), "")
             .expect("recovery material imports");
         assert!(import_bytes(&mut runtime, "unknown", b"", "").is_err());
@@ -262,17 +264,27 @@ mod tests {
     fn backup_dispatch_covers_plain_and_portable_formats() {
         let runtime = mnemonic_runtime();
         for kind in ["words", "seedqr", "compact-seedqr", "xprv"] {
-            assert!(!backup(&runtime, kind, "pw", b"")
+            assert!(!backup(&runtime, kind, PASSWORD, b"")
                 .expect("plain backup")
                 .filename
                 .is_empty());
         }
         for kind in ["portable", "portable-xprv"] {
-            assert!(!backup(&runtime, kind, "pw", b"")
+            assert!(!backup(&runtime, kind, PASSWORD, b"")
                 .expect("portable backup")
                 .bytes
                 .is_empty());
         }
-        assert!(backup(&runtime, "unknown", "pw", b"").is_err());
+        assert!(backup(&runtime, "unknown", PASSWORD, b"").is_err());
+    }
+
+    #[test]
+    fn weak_backup_password_is_refused_with_the_rule_it_broke() {
+        let runtime = mnemonic_runtime();
+        for (kind, credential) in [("portable", "pw"), ("portable-xprv", "123"), ("stego", "")] {
+            let error = backup(&runtime, kind, credential, b"").expect_err("weak password");
+            assert!(error.contains("PIN of 4 to 12 digits"), "{kind}: {error}");
+        }
+        assert!(backup(&runtime, "portable", "1234", b"").is_ok());
     }
 }

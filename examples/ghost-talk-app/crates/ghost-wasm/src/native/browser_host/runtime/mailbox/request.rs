@@ -1,9 +1,10 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use ghost_api::{HydraIncomingRequestProjection, HydraMailboxResult, MailboxSendResult};
+use ghost_hydra::HydraFacade;
 use ghost_kaspa::wallet::{WalletPublic, WalletSecret};
 use serde_json::Value;
 
-use super::common::{frame, BrowserWallet};
+use super::common::{discard, frame, BrowserWallet};
 use crate::native::browser_host::{runtime::session, support::util::required_str, HYDRA_RUNTIMES};
 
 pub(super) async fn send_contact_request(args: &Value) -> Result<MailboxSendResult, String> {
@@ -63,6 +64,10 @@ pub(in crate::native::browser_host) fn receive_contact_request(
 ) -> Result<HydraMailboxResult, String> {
     let request = ghost_protocol::GhostContactRequest::decode(envelope)?;
     ghost_kaspa::verify_contact_request(&request)?;
+    // Our own sent request, read back from the archive or a live block.
+    if request.sender.hydra_identity_id == identity_id {
+        return Ok(discard());
+    }
     if !local_addresses
         .iter()
         .any(|address| address == &request.recipient_kaspa_address)
@@ -92,6 +97,7 @@ pub(in crate::native::browser_host) fn receive_contact_request(
                 .as_ref()
                 .map(|invite| invite.call_id.clone()),
             call_action: request.call_invite.map(|invite| invite.action),
+            sent_at_ms: None,
         }),
         discard: true,
         ..Default::default()
@@ -109,11 +115,7 @@ fn preview_contact(
         let hydra = runtimes
             .get(profile_id)
             .ok_or_else(|| "HYDRA profile must be unlocked before receiving mail".to_string())?;
-        let local = hydra
-            .list_identities()
-            .into_iter()
-            .find(|identity| identity.id == identity_id && identity.unlocked)
-            .ok_or_else(|| "selected HYDRA identity is not unlocked".to_string())?;
+        ensure_unlocked(hydra, identity_id)?;
         let contact = hydra.preview_contact(card)?;
         if request.sender.hydra_identity_id != contact.handle {
             return Err(
@@ -121,13 +123,17 @@ fn preview_contact(
                     .into(),
             );
         }
-        if local.id == contact.handle {
-            return Err(
-                "cannot receive a Ghost Talk contact request from this identity itself".into(),
-            );
-        }
         Ok(contact.handle)
     })
+}
+
+fn ensure_unlocked(hydra: &HydraFacade, identity_id: &str) -> Result<(), String> {
+    hydra
+        .list_identities()
+        .iter()
+        .any(|identity| identity.id == identity_id && identity.unlocked)
+        .then_some(())
+        .ok_or_else(|| "selected HYDRA identity is not unlocked".to_string())
 }
 
 fn contact_card(profile_id: &str, identity_id: &str) -> Result<Vec<u8>, String> {
@@ -136,13 +142,7 @@ fn contact_card(profile_id: &str, identity_id: &str) -> Result<Vec<u8>, String> 
         let hydra = runtimes
             .get(profile_id)
             .ok_or_else(|| "HYDRA profile must be unlocked before sending mail".to_string())?;
-        let unlocked = hydra
-            .list_identities()
-            .into_iter()
-            .any(|identity| identity.id == identity_id && identity.unlocked);
-        if !unlocked {
-            return Err("selected HYDRA identity is not unlocked".into());
-        }
+        ensure_unlocked(hydra, identity_id)?;
         hydra.contact_card()
     })
 }
@@ -173,4 +173,43 @@ fn call_invite(args: &Value) -> Result<Option<ghost_protocol::GhostCallInviteCon
         call_id: call_id.to_owned(),
         action: action.to_owned(),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::receive_contact_request;
+
+    /// A signed request from HYDRA identity `identity` to another wallet.
+    fn sent_request(identity: &str) -> Vec<u8> {
+        let mnemonic = format!("{}art", "abandon ".repeat(23));
+        let (secret, public) =
+            ghost_kaspa::wallet::import_wallet(&mnemonic, "", "m/44'/111111'/0'", "testnet-10")
+                .unwrap();
+        let sender =
+            ghost_kaspa::build_private_descriptor(&secret, &public, &[1, 2, 3, 4], identity, "Me")
+                .unwrap();
+        let mut request = ghost_protocol::GhostContactRequest {
+            version: ghost_protocol::GHOST_KKTP_VERSION,
+            request_id: "12".repeat(16),
+            recipient_kaspa_address: public.receive_addresses[1].clone(),
+            sender,
+            room_invite: None,
+            call_invite: None,
+            signature_hex: String::new(),
+        };
+        let key = ghost_kaspa::wallet::receive_private_key(&secret, 0).unwrap();
+        ghost_kaspa::sign_contact_request(&mut request, &key).unwrap();
+        request.encode().unwrap()
+    }
+
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn our_own_request_read_back_from_the_chain_is_finished_not_retried() {
+        let identity = "ab".repeat(32);
+        let envelope = sent_request(&identity);
+        let result = receive_contact_request("p", &identity, &[], &envelope).unwrap();
+        assert!(result.discard && result.incoming_request.is_none());
+
+        let other = "cd".repeat(32);
+        assert!(receive_contact_request("p", &other, &[], &envelope).is_err());
+    }
 }

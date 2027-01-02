@@ -285,6 +285,8 @@ pub(crate) fn decode_kktp_anchor<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> 
     serde_json::from_slice(&bytes[KKTP_ANCHOR_PREFIX.len()..]).map_err(|e| e.to_string())
 }
 
+mod recipient;
+pub use recipient::is_foreign_envelope;
 mod validation;
 pub(crate) use validation::{
     validate_call_invite_context, validate_hex, validate_kktp_session_end,

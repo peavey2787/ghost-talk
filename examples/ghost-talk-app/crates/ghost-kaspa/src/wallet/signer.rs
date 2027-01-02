@@ -25,7 +25,7 @@ pub async fn broadcast_signer_send(
     signed_pskt: &str,
 ) -> Result<KaspaBroadcastResult, String> {
     let analysis = portal.analyze(signed_pskt).await?;
-    if !analysis.mass_valid || !analysis.fee_sufficient {
+    if !analysis.mass_valid() || !analysis.fee_sufficient() {
         return Err("KasKold-signed transaction failed current Kaspa fee/mass policy".into());
     }
     let transaction_id = portal.broadcast_signed_pskb(signed_pskt).await?;

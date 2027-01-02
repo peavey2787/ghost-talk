@@ -11,10 +11,12 @@ default = []
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+hex.workspace = true
 ghost-api = { path = "../ghost-api" }
 ghost-chat = { path = "../ghost-chat" }
 ghost-contacts = { path = "../ghost-contacts" }
 ghost-domain = { path = "../ghost-domain" }
+ghost-protocol = { path = "../ghost-protocol" }
 ghost-rooms = { path = "../ghost-rooms" }
 ghost-kasia = { path = "../ghost-kasia", default-features = false }
 ghost-media = { path = "../ghost-media" }

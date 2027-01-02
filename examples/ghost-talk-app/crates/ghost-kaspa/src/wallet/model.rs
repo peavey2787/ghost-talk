@@ -1,4 +1,4 @@
-use kaspa_portal::wallet::account::derivation::WalletData;
+use kaspa_portal::wallet::account::derivation::{AddressFormat, WalletData};
 use serde::{Deserialize, Serialize};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
@@ -94,11 +94,12 @@ impl WalletPublic {
 
     pub fn portal_wallet(&self) -> WalletData {
         WalletData {
-            kpub: String::new(),
+            format: AddressFormat::Standard,
             receive_addresses: self.receive_addresses.clone(),
             change_addresses: self.change_addresses.clone(),
             next_receive_index: self.next_receive_index,
             next_change_index: self.next_change_index,
+            ..WalletData::default()
         }
     }
 }

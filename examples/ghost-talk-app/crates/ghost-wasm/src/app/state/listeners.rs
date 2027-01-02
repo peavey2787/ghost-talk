@@ -41,7 +41,12 @@ pub(crate) fn handle_wallet_live_event(
     let Some(index) = current.iter().position(|profile| profile.id == profile_id) else {
         return;
     };
-    apply_wallet_live_payload(&mut current[index].wallet, &event);
+    let profile = &mut current[index];
+    apply_wallet_live_payload(
+        &mut profile.wallet,
+        profile.hydra_identity_id.as_deref(),
+        &event,
+    );
     persist_profiles(&state, &runtime, current);
     runtime
         .mailbox_dirty
@@ -70,10 +75,12 @@ fn admit_room_announcements(event: &mut WalletLiveEvent, runtime: &AppRuntime) {
 
 pub(crate) fn apply_wallet_live_payload(
     wallet: &mut Option<crate::model::WalletRecord>,
+    hydra_id: Option<&str>,
     event: &WalletLiveEvent,
 ) {
     crate::model::WalletStateService::apply_live_update(
         wallet,
+        hydra_id,
         event.checkpoint.clone(),
         &event.mailbox,
         event.snapshot.as_ref(),

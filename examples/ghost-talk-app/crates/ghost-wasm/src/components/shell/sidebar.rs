@@ -117,7 +117,7 @@ fn spend_mode_option(props: &SidebarProps, mode: SpendMode, current: SpendMode) 
 
 fn spend_mode_hint(mode: SpendMode) -> &'static str {
     match mode {
-        SpendMode::Kaspa => "Kaspa mode: messages are Kaspa transactions — small fee, stored on chain, reach peers even when they are offline.",
+        SpendMode::Kaspa => "Kaspa mode: messages are Kaspa transactions — each costs about 0.1 KAS in network fees and gives your contact 0.1 KAS, stored on chain, reach peers even when they are offline.",
         SpendMode::NoSpend => "No-spend mode: messages travel over the swarm only — no funds needed, nothing stored on Kaspa, peers must be online.",
     }
 }

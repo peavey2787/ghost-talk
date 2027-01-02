@@ -12,7 +12,7 @@ pub(super) fn upsert_incoming_request(
     incoming: HydraIncomingRequestProjection,
 ) {
     let existing_contact = matching_request_contact(contacts, &incoming);
-    if refresh_existing_request(chats, &incoming) {
+    if refresh_existing_request(chats, &incoming) || superseded(chats, &incoming) {
         return;
     }
     if is_direct_chat_request(&incoming) && reuse_pending_direct_chat(chats, &incoming) {
@@ -63,6 +63,18 @@ fn same_incoming_request(
         && request
             .peer_address
             .eq_ignore_ascii_case(&incoming.peer_address)
+}
+
+/// Whether the same peer's newer request or a later message is already here.
+/// Old mail can arrive after new mail, and the peer has dropped the session of
+/// every request but its latest.
+fn superseded(chats: &ChatStore, incoming: &HydraIncomingRequestProjection) -> bool {
+    is_direct_chat_request(incoming)
+        && chats.iter().any(|chat| {
+            !chat.room_transport_only()
+                && peer_matches_request(chat, incoming)
+                && chat.heard_from_peer_after(incoming.sent_at_ms)
+        })
 }
 
 fn request_state(chat: &Chat) -> String {
@@ -216,6 +228,7 @@ fn project_incoming_request(
         room_invite: incoming.room_invite.clone(),
         call_id: incoming.call_id.clone(),
         call_action: incoming.call_action.clone(),
+        sent_at_ms: incoming.sent_at_ms,
         state,
     }
 }

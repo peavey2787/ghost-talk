@@ -1,3 +1,4 @@
+use ghost_kaskold::runtime_error;
 use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
 
@@ -210,10 +211,6 @@ fn require_backup_password(value: &str) -> Result<(), String> {
     } else {
         Ok(())
     }
-}
-
-fn runtime_error(error: vault_runtime::VaultRuntimeError) -> String {
-    format!("KasKold backup: {error:?}")
 }
 
 fn text_backup(filename: &str, text: String) -> Result<KasKoldBackupResult, String> {

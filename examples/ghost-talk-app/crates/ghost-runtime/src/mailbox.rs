@@ -21,7 +21,6 @@ fn absorb_mailbox_events(wallet: &mut WalletRecord, events: &[MailboxEvent]) {
     for event in events {
         absorb_mailbox_event(wallet, event);
     }
-    trim_pending_packets(wallet);
 }
 
 fn absorb_mailbox_event(wallet: &mut WalletRecord, event: &MailboxEvent) {
@@ -96,13 +95,21 @@ fn valid_txid(txid: &str) -> bool {
     txid.len() == 64 && txid.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-fn trim_pending_packets(wallet: &mut WalletRecord) {
-    while wallet.mailbox_pending.len() > MAX_PENDING_PACKETS {
-        let Some(key) = wallet.mailbox_pending.keys().next().cloned() else {
-            break;
-        };
-        wallet.mailbox_pending.remove(&key);
+fn trim_pending_packets(wallet: &mut WalletRecord) -> bool {
+    let excess = wallet
+        .mailbox_pending
+        .len()
+        .saturating_sub(MAX_PENDING_PACKETS);
+    let mut by_age = wallet
+        .mailbox_pending
+        .iter()
+        .map(|(packet_id, bucket)| (bucket.block_time, packet_id.clone()))
+        .collect::<Vec<_>>();
+    by_age.sort();
+    for (_, packet_id) in by_age.into_iter().take(excess) {
+        wallet.mailbox_pending.remove(&packet_id);
     }
+    excess > 0
 }
 
 fn ready_envelopes(wallet: &WalletRecord) -> Vec<ReadyEnvelope> {
@@ -145,6 +152,36 @@ fn remove_envelope(wallet: &mut WalletRecord, packet_id: &str) {
     wallet.mailbox_pending.remove(packet_id);
 }
 
+fn drop_foreign_packets(wallet: &mut WalletRecord, hydra_id: &str) {
+    for envelope in ready_envelopes(wallet) {
+        if is_foreign(wallet, hydra_id, &envelope) {
+            forget_packet(wallet, &envelope.packet_id);
+        }
+    }
+}
+
+fn is_foreign(wallet: &WalletRecord, hydra_id: &str, envelope: &ReadyEnvelope) -> bool {
+    hex::decode(&envelope.envelope_hex).is_ok_and(|bytes| {
+        ghost_protocol::is_foreign_envelope(&bytes, hydra_id, |address| {
+            wallet.public.all_addresses().any(|own| own == address)
+        })
+    })
+}
+
+/// Remove a packet and its transaction ids, which would otherwise crowd this
+/// wallet's own out of the limited list of mail already received.
+fn forget_packet(wallet: &mut WalletRecord, packet_id: &str) {
+    let Some(bucket) = wallet.mailbox_pending.remove(packet_id) else {
+        return;
+    };
+    wallet.mailbox_seen_txids.retain(|seen| {
+        !bucket
+            .txids
+            .values()
+            .any(|txid| txid.eq_ignore_ascii_case(seen))
+    });
+}
+
 /// Sole owner of durable mailbox frame reassembly and envelope lifecycle.
 pub struct MailboxService;
 
@@ -157,6 +194,16 @@ impl MailboxService {
     }
     pub fn remove(wallet: &mut WalletRecord, packet_id: &str) {
         remove_envelope(wallet, packet_id);
+    }
+    /// Drop complete packets that name another identity or wallet: live blocks
+    /// carry everyone's mail.
+    pub fn drop_foreign(wallet: &mut WalletRecord, hydra_id: &str) {
+        drop_foreign_packets(wallet, hydra_id);
+    }
+    /// Drop the oldest packets past the limit of what may wait; true when any
+    /// were. Call it after processing, never on mail nobody has tried to open.
+    pub fn trim(wallet: &mut WalletRecord) -> bool {
+        trim_pending_packets(wallet)
     }
 }
 

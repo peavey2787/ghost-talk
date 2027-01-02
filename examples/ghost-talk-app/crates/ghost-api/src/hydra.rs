@@ -48,6 +48,10 @@ pub struct HydraIncomingRequestProjection {
     pub call_id: Option<String>,
     #[serde(default)]
     pub call_action: Option<String>,
+    /// When the request was sent. The mailbox pipeline fills it in from the
+    /// carrier; the signed request itself has no date.
+    #[serde(default)]
+    pub sent_at_ms: Option<u64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

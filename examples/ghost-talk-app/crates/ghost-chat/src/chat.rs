@@ -115,6 +115,20 @@ impl Chat {
         )
     }
 
+    /// Whether this chat holds a newer request or a later message from the
+    /// peer than something they sent at `sent_at_ms`.
+    pub fn heard_from_peer_after(&self, sent_at_ms: Option<u64>) -> bool {
+        let newer_message = |sent_at_ms| {
+            self.messages
+                .iter()
+                .any(|message| message.direction == "in" && message.created_at > sent_at_ms as f64)
+        };
+        self.incoming_request
+            .as_ref()
+            .is_some_and(|request| request.sent_after(sent_at_ms))
+            || sent_at_ms.is_some_and(newer_message)
+    }
+
     pub fn matches_peer(&self, peer: &PeerBinding) -> bool {
         optional_binding_matches(
             self.peer_kaspa_address.as_deref(),
@@ -191,5 +205,28 @@ mod tests {
         assert!(outgoing("p2p", Some(crate::CARRIER_P2P)).is_retryable());
         assert!(!incoming.is_retryable());
         assert!(!delivered.is_retryable());
+    }
+
+    #[test]
+    fn only_later_mail_from_the_peer_counts_as_heard_after() {
+        let message = |direction: &str| Message {
+            direction: direction.into(),
+            created_at: 2_000.0,
+            ..Message::default()
+        };
+        let mut chat = Chat::default();
+        chat.push_message(message("out"));
+        assert!(!chat.heard_from_peer_after(Some(1_000)));
+        chat.push_message(message("in"));
+        assert!(chat.heard_from_peer_after(Some(1_000)));
+        assert!(!chat.heard_from_peer_after(Some(2_000)));
+        assert!(!chat.heard_from_peer_after(None));
+
+        let mut requested = Chat::default();
+        requested.set_incoming_request(crate::IncomingRequest {
+            sent_at_ms: Some(3_000),
+            ..Default::default()
+        });
+        assert!(requested.heard_from_peer_after(Some(2_000)));
     }
 }

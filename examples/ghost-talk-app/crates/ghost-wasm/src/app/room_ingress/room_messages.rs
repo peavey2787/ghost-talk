@@ -268,9 +268,7 @@ pub(crate) fn room_control_targets_local(
     profile.wallet.as_ref().is_some_and(|wallet| {
         wallet
             .public
-            .receive_addresses
-            .iter()
-            .chain(wallet.public.change_addresses.iter())
+            .all_addresses()
             .any(|address| address.eq_ignore_ascii_case(target_kaspa_address))
     })
 }

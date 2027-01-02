@@ -7,10 +7,17 @@ use super::{live_profile_by_id, native, spawn_local, AppRuntime, AppState};
 use crate::app::shell::persist_profiles;
 use crate::app::state::handle_wallet_live_event;
 use crate::model::WalletLiveEvent;
+use ghost_api::MailboxEvent;
+use gloo_timers::future::TimeoutFuture;
 
 /// Re-read this far before the last sync point: block timestamps come from
 /// miners' clocks and acceptance lags mining.
 const MARGIN_MS: u64 = 10 * 60 * 1_000;
+/// Archived mail handed over per step. Waiting mail is saved with the profile,
+/// and browser storage is small, so a long absence is taken in parts.
+const BATCH_EVENTS: usize = 64;
+/// How often to check whether the last batch has been processed.
+const BATCH_POLL_MS: u32 = 100;
 /// A wallet that has never synced (new install, import, upgrade) catches up
 /// on the last two days.
 const FIRST_SYNC_LOOKBACK_MS: u64 = 48 * 60 * 60 * 1_000;
@@ -55,18 +62,18 @@ async fn run(profile_id: &str, state: &AppState, live: &AppRuntime) {
     let Some(profile) = live_profile_by_id(live, profile_id) else {
         return;
     };
-    let Some(synced_ms) = profile
-        .wallet
-        .as_ref()
-        .map(|wallet| wallet.mailbox_synced_ms)
-    else {
+    let Some(wallet) = profile.wallet.as_ref() else {
         return;
     };
     let started_ms = crate::unix_millis();
-    match native::mailbox_archive_since(&profile, since_ms(synced_ms, started_ms)).await {
-        Ok(mailbox) => {
-            deliver(profile_id, mailbox, state, live);
-            record_synced(profile_id, started_ms, state, live);
+    let since_ms = since_ms(wallet.mailbox_synced_ms, started_ms);
+    match native::mailbox_archive_since(&profile, since_ms).await {
+        Ok(mut mailbox) => {
+            let own_addresses = wallet.public.all_addresses().cloned().collect::<Vec<_>>();
+            ghost_kaspa::drop_answered_requests(&mut mailbox, &own_addresses);
+            if deliver(profile_id, mailbox, state, live).await {
+                record_synced(profile_id, started_ms, state, live);
+            }
         }
         Err(error) => {
             let _ = native::record_debug("kaspa", "mail-catch-up-failed", &error).await;
@@ -81,30 +88,44 @@ fn since_ms(synced_ms: u64, now_ms: u64) -> u64 {
     synced_ms.saturating_sub(MARGIN_MS)
 }
 
-fn deliver(
+/// Hand over `mailbox` oldest first, waiting until each batch is processed.
+/// False when the profile was locked or left before all of it was.
+async fn deliver(
     profile_id: &str,
-    mailbox: Vec<ghost_api::MailboxEvent>,
+    mut mailbox: Vec<MailboxEvent>,
     state: &AppState,
     live: &AppRuntime,
-) {
-    // Read the checkpoint now, not before the request: live blocks may have
-    // advanced it meanwhile.
-    let Some(checkpoint) = live_profile_by_id(live, profile_id)
-        .and_then(|profile| profile.wallet)
-        .map(|wallet| wallet.mailbox_checkpoint)
-    else {
-        return;
-    };
-    if mailbox.is_empty() {
-        return;
+) -> bool {
+    mailbox.sort_by_key(|event| event.block_time);
+    for batch in mailbox.chunks(BATCH_EVENTS) {
+        let Some(event) = batch_event(profile_id, batch, live) else {
+            return false;
+        };
+        handle_wallet_live_event(event, state.clone(), live.clone());
+        while live.mailbox_busy.borrow().contains(profile_id) {
+            TimeoutFuture::new(BATCH_POLL_MS).await;
+        }
     }
-    let event = WalletLiveEvent {
+    true
+}
+
+/// `batch` as a live event of the still-active profile. Reads the checkpoint
+/// now: live blocks may have advanced it since the archive was asked.
+fn batch_event(
+    profile_id: &str,
+    batch: &[MailboxEvent],
+    live: &AppRuntime,
+) -> Option<WalletLiveEvent> {
+    if live.active_id.borrow().as_deref() != Some(profile_id) {
+        return None;
+    }
+    let wallet = live_profile_by_id(live, profile_id)?.wallet?;
+    Some(WalletLiveEvent {
         profile_id: profile_id.to_owned(),
         snapshot: None,
-        checkpoint,
-        mailbox,
-    };
-    handle_wallet_live_event(event, state.clone(), live.clone());
+        checkpoint: wallet.mailbox_checkpoint,
+        mailbox: batch.to_vec(),
+    })
 }
 
 fn record_synced(profile_id: &str, synced_ms: u64, state: &AppState, live: &AppRuntime) {

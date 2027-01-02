@@ -169,8 +169,10 @@ impl WalletStateService {
         );
     }
 
+    /// `hydra_id` is the identity `events` were received for, once it exists.
     pub fn apply_live_update(
         wallet_state: &mut Option<WalletRecord>,
+        hydra_id: Option<&str>,
         checkpoint: String,
         events: &[MailboxEvent],
         snapshot: Option<&WalletSnapshot>,
@@ -180,6 +182,9 @@ impl WalletStateService {
         };
         wallet.mailbox_checkpoint = checkpoint;
         MailboxService::absorb(wallet, events);
+        if let Some(hydra_id) = hydra_id {
+            MailboxService::drop_foreign(wallet, hydra_id);
+        }
         let Some(snapshot) = snapshot else {
             return;
         };
@@ -199,6 +204,11 @@ impl WalletStateService {
         if let Some(wallet) = Self::wallet_mut(wallet_state) {
             MailboxService::remove(wallet, packet_id);
         }
+    }
+
+    /// See [`MailboxService::trim`].
+    pub fn trim_mailbox(wallet_state: &mut Option<WalletRecord>) -> bool {
+        Self::wallet_mut(wallet_state).is_some_and(MailboxService::trim)
     }
 
     pub fn reconcile(

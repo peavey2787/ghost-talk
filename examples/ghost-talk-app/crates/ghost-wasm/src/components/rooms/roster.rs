@@ -98,9 +98,7 @@ pub(crate) fn room_member_is_local(profile: &Profile, member: &RoomMember) -> bo
     profile.wallet.as_ref().is_some_and(|wallet| {
         wallet
             .public
-            .receive_addresses
-            .iter()
-            .chain(wallet.public.change_addresses.iter())
+            .all_addresses()
             .any(|address| address.eq_ignore_ascii_case(&member.kaspa_address))
     })
 }

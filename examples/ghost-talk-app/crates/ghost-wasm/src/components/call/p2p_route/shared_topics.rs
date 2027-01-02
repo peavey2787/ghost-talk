@@ -80,13 +80,7 @@ fn receive_mail(runtime: &CallRuntime, packet: &[u8]) {
 fn mailbox_event(runtime: &CallRuntime, packet: &[u8]) -> Option<WalletLiveEvent> {
     let profile = runtime.profile_ref.borrow();
     let wallet = profile.wallet.as_ref()?;
-    let addresses: Vec<String> = wallet
-        .public
-        .receive_addresses
-        .iter()
-        .chain(&wallet.public.change_addresses)
-        .cloned()
-        .collect();
+    let addresses: Vec<String> = wallet.public.all_addresses().cloned().collect();
     let event = swarm_carrier::mailbox_event(packet, &addresses, crate::unix_millis())?;
     Some(WalletLiveEvent {
         profile_id: profile.id.clone(),

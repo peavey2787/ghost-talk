@@ -17,7 +17,7 @@ async fn consolidation_step(
         .await?;
     let signed = sign_pskb(&wire, &public.network, &account)?;
     let analysis = portal.analyze(&signed).await?;
-    if !analysis.mass_valid {
+    if !analysis.mass_valid() {
         return Err(format!(
             "Consolidation exceeds Kaspa mass policy (compute={}, transient={}, storage={})",
             analysis.compute_mass, analysis.transient_mass, analysis.storage_mass
@@ -25,7 +25,7 @@ async fn consolidation_step(
     }
     if let Some(recommended) = consolidation_replan_fee(
         fee_sompi,
-        analysis.fee_sufficient,
+        analysis.fee_sufficient(),
         analysis.minimum_fee_sompi,
         analysis.recommended_fee_sompi,
     )? {

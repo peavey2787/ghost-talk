@@ -2,7 +2,7 @@
 //! inbound connections; they reserve a slot on this relay over WebRTC-direct
 //! and reach each other through it, exactly as with an operator relay.
 
-use std::time::Duration;
+use std::{io::ErrorKind, path::Path, time::Duration};
 
 use ghost_realtime::{ghost_node_config, P2pInfrastructure, MAILBOX_TOPIC, ROOM_DIRECTORY_TOPIC};
 use p2p_net::{NodeProfile, PublicBootstrapConfig};
@@ -22,7 +22,9 @@ pub async fn run(network: &str) -> Result<(), String> {
     config.profile = NodeProfile::Relay;
     config.identity_key_path = home.join("relay-identity.key").display().to_string();
     config.webrtc_certificate_path = home.join("relay-webrtc-cert.pem").display().to_string();
-    config.discovery.peer_cache_path = home.join("relay-peer-cache.json").display().to_string();
+    let peer_cache = home.join("relay-peer-cache.json");
+    forget_previous_run(&peer_cache)?;
+    config.discovery.peer_cache_path = peer_cache.display().to_string();
     config.discovery.public_bootstrap = PublicBootstrapConfig::private_infrastructure_only();
     config.listen_addresses = vec![
         "/ip4/0.0.0.0/udp/0/webrtc-direct".into(),
@@ -39,7 +41,11 @@ pub async fn run(network: &str) -> Result<(), String> {
     // room listings) then flows through its mesh.
     let mut shared = Vec::new();
     for topic in [MAILBOX_TOPIC, ROOM_DIRECTORY_TOPIC] {
-        shared.push(node.subscribe(topic).await.map_err(|error| error.to_string())?);
+        shared.push(
+            node.subscribe(topic)
+                .await
+                .map_err(|error| error.to_string())?,
+        );
     }
     let addresses = browser_addresses(&node).await;
     if addresses.is_empty() {
@@ -55,6 +61,18 @@ pub async fn run(network: &str) -> Result<(), String> {
     drop(shared);
     node.shutdown().await;
     Ok(())
+}
+
+/// Every run uses fresh browser profiles, so each peer cached by an earlier run
+/// is gone for good. Advertising those peers makes the browsers spend this
+/// relay's rate-limited circuits on dials that cannot succeed.
+fn forget_previous_run(peer_cache: &Path) -> Result<(), String> {
+    match std::fs::remove_file(peer_cache) {
+        Err(error) if error.kind() != ErrorKind::NotFound => {
+            Err(format!("cannot clear {}: {error}", peer_cache.display()))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// WebRTC-direct listen addresses on a LAN interface (browsers ignore
@@ -77,4 +95,20 @@ async fn browser_addresses(node: &p2p_net::NodeHandle) -> Vec<String> {
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
     Vec::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::forget_previous_run;
+
+    #[test]
+    fn a_new_run_starts_without_the_previous_runs_peers() {
+        let cache =
+            std::env::temp_dir().join(format!("ghost-e2e-peer-cache-{}.json", std::process::id()));
+        std::fs::write(&cache, "[]").unwrap();
+        forget_previous_run(&cache).unwrap();
+        assert!(!cache.exists());
+        // The very first run has no cache to clear.
+        forget_previous_run(&cache).unwrap();
+    }
 }

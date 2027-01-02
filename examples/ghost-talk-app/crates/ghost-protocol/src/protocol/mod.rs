@@ -21,7 +21,9 @@ pub use events::{
     GHST_HEADER, GHST_MAGIC, GHST_VERSION, GTACK_MAGIC, GTCD_MAGIC, GTCD_VERSION, GTCR_MAGIC,
     GTVA_MAGIC, KKTP_ANCHOR_PREFIX, KKTP_MESSAGE_PREFIX,
 };
-pub use kktp_codec::{kktp_anchor_type, kktp_mailbox_id, validate_kktp_message_id};
+pub use kktp_codec::{
+    is_foreign_envelope, kktp_anchor_type, kktp_mailbox_id, validate_kktp_message_id,
+};
 pub use kktp_types::{
     GhostContactAccept, GhostDeliveryAck, GhostReactionEvent, KktpDirection, KktpFirstMessage,
     KktpHandshakeControl, KktpInnerMessage, KktpMailboxMessage, KktpSessionEnd,

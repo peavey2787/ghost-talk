@@ -43,13 +43,7 @@ pub async fn receive_mailbox(
         .hydra_identity_id
         .as_deref()
         .ok_or_else(|| "HYDRA identity is unavailable".to_string())?;
-    let local_addresses = wallet
-        .public
-        .receive_addresses
-        .iter()
-        .chain(wallet.public.change_addresses.iter())
-        .cloned()
-        .collect::<Vec<_>>();
+    let local_addresses = wallet.public.all_addresses().cloned().collect::<Vec<_>>();
     let active_sessions = canonical_active_sessions(profile);
     invoke(
         "hydra_receive_mailbox",

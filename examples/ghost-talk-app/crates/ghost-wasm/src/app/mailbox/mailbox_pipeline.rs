@@ -14,6 +14,7 @@ use super::{
         enqueue_bootstrap_call_control,
     },
     change_log::MailboxChangeLog,
+    overflow::drop_excess_mail,
     plaintext::{
         apply_delivery_ack, apply_session_ended, handle_received_plaintext,
         handle_session_established,
@@ -52,6 +53,7 @@ pub(crate) async fn process_ready_mailbox(
             break;
         }
     }
+    patches.extend(drop_excess_mail(&profile.id, &mut profile.wallet));
     Ok((profile, patches, realtime_controls, call_events))
 }
 
@@ -167,6 +169,7 @@ pub(super) async fn process_mailbox_envelope(
         &mut profile.chats,
         &profile.settings,
         &result,
+        envelope.block_time,
     );
     enqueue_bootstrap_call_control(&profile, &result, realtime_controls)?;
     profile = apply_contact_acceptance(profile, password, &result).await?;

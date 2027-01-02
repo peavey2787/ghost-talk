@@ -48,8 +48,14 @@ pub fn backup_inventory(
     backup(&runtime, kind, credential, carrier)
 }
 
-pub(crate) fn runtime_error(error: vault_runtime::VaultRuntimeError) -> String {
-    format!("KasKold: {error:?}")
+/// KasKold owns the backup credential policy; its refusal is put in words the
+/// person choosing the password can act on.
+pub fn runtime_error(error: vault_runtime::VaultRuntimeError) -> String {
+    let detail = format!("{error:?}");
+    if detail.contains("WeakBackupPassword") {
+        return "Protect this backup with a PIN of 4 to 12 digits or a password of 6 to 128 characters.".into();
+    }
+    format!("KasKold: {detail}")
 }
 
 pub(crate) fn open_runtime(password: &str, sealed: &[u8]) -> Result<VaultRuntime, String> {

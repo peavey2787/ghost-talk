@@ -16,6 +16,9 @@ pub struct IncomingRequest {
     pub call_id: Option<String>,
     #[serde(default)]
     pub call_action: Option<String>,
+    /// When the request was sent, if its carrier told.
+    #[serde(default)]
+    pub sent_at_ms: Option<u64>,
     #[serde(default = "pending_state")]
     pub state: String,
 }
@@ -35,6 +38,7 @@ impl Default for IncomingRequest {
             room_invite: None,
             call_id: None,
             call_action: None,
+            sent_at_ms: None,
             state: pending_state(),
         }
     }
@@ -43,6 +47,11 @@ impl Default for IncomingRequest {
 impl IncomingRequest {
     pub fn set_state(&mut self, state: impl Into<String>) {
         self.state = state.into();
+    }
+
+    /// Whether this request is known to be newer than one sent at `other`.
+    pub fn sent_after(&self, other: Option<u64>) -> bool {
+        matches!((self.sent_at_ms, other), (Some(own), Some(other)) if own > other)
     }
 }
 
@@ -53,5 +62,17 @@ mod tests {
     #[test]
     fn default_request_is_pending_like_deserialized_missing_state() {
         assert_eq!(IncomingRequest::default().state, "pending");
+    }
+
+    #[test]
+    fn only_a_request_known_to_be_newer_counts_as_sent_after() {
+        let sent_at = |sent_at_ms| IncomingRequest {
+            sent_at_ms,
+            ..Default::default()
+        };
+        assert!(sent_at(Some(2)).sent_after(Some(1)));
+        assert!(!sent_at(Some(1)).sent_after(Some(1)));
+        assert!(!sent_at(Some(2)).sent_after(None));
+        assert!(!sent_at(None).sent_after(Some(1)));
     }
 }

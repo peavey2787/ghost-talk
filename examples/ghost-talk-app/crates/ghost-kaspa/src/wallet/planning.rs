@@ -63,12 +63,12 @@ async fn plan_pass(
 
 /// `None` when the analyzed transaction is acceptable, else the fee to retry.
 fn fee_verdict(fee_sompi: u64, analysis: &PortalMassAnalysis) -> Result<Option<u64>, String> {
-    if !analysis.mass_valid {
+    if !analysis.mass_valid() {
         return Err(mass_error(analysis));
     }
     consolidation_replan_fee(
         fee_sompi,
-        analysis.fee_sufficient,
+        analysis.fee_sufficient(),
         analysis.minimum_fee_sompi,
         analysis.recommended_fee_sompi,
     )
